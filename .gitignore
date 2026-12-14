@@ -5,3 +5,13 @@ data/raw/
 dist/
 web/dist/
 .DS_Store
+
+.env.*
+!.env.example
+__pycache__/
+.wrangler/
+*.tsbuildinfo
+output/
+.playwright-cli/
+
+.ruff_cache/

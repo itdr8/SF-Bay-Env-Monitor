@@ -1,0 +1,88 @@
+# Bay Area Atlas
+
+[Explore the atlas](https://sfbay.fanj.net/) · [Cloudflare Pages mirror](https://sf-bay-env-monitor.pages.dev/) · [Data manifest](web/public/data/data_manifest.json) · [Methodology](METHODOLOGY.md)
+
+See how air quality and water measurements changed across the nine San Francisco Bay Area counties from 2016 through 2025. Inspect the 2026 land inventories, then try six years of scenarios through 2031. This is a dated research snapshot. It does not report live environmental conditions.
+
+![Air quality across the Bay Area with EPA stations, terrain and timeline](assets/hero-atlas.png)
+
+## Explore
+
+- Search an address, city, neighborhood or ZIP, pick a landmark, or drop a pin. The [Embarcadero Eco Passport](https://sfbay.fanj.net/?lat=37.7955&lng=-122.3935&q=Embarcadero) pairs nearby measurements with a tract lookup and cleanup records.
+- Scrub the timeline or try four narrated map views. Compare two counties or put a spot beside the regional average.
+- Adjust mobility, wildfire resilience and remediation assumptions. Solid lines show measurements, dashed lines show conditional projections, and shading shows 80% and 95% prediction ranges.
+- View dated NASA Terra imagery in true color, daytime surface temperature or aerosol optical depth. Imagery stays historical when the timeline moves past 2025.
+
+![An Embarcadero Eco Passport beside the 2031 policy simulator](assets/eco-passport.png)
+
+## Coverage
+
+Alameda, Contra Costa, Marin, Napa, San Francisco, San Mateo, Santa Clara, Solano and Sonoma. The December 2026 extract contains the following inputs. Every source request is logged with its non-secret query parameters, UTC retrieval time and response digest in the [manifest](web/public/data/data_manifest.json).
+
+| Source | Included | Reading the data |
+| --- | ---: | --- |
+| [US EPA AQS](https://aqs.epa.gov/aqsweb/documents/data_api.html) | 167,025 station-pollutant days at 28 sites | PM₂.₅, NO₂ and daily maximum 8-hour ozone. Napa ends in May 2021. NO₂ lacks qualifying annual observations for 2024–25. Only Solano qualifies for 2025 ozone. |
+| [OEHHA CalEnviroScreen 5.0](https://oehha.ca.gov/calenviroscreen/report/calenviroscreen-50) | 1,764 tracts | July 2026 final release. Eight tracts have no overall percentile. |
+| [DTSC EnviroStor](https://services3.arcgis.com/Oy2JTCD10wkoelxS/arcgis/rest/services/Envirostor_Public_Data_Export/FeatureServer) | 2,913 cleanup and 238 hazardous-waste records | Inventory at retrieval. The map highlights active and certified cleanups and waste facilities. |
+| [SWRCB CEDEN](https://publish.data.ca.gov/dataset/surface-water-chemistry-results) | 59,600 results at 1,154 station locations | Discrete temperature and dissolved oxygen samples with varying coverage and QA. |
+| [USGS Bay cruises](https://doi.org/10.5066/F7D21WGF) | 9,165 readings at 37 stations | Oxygen and temperature at one meter depth. |
+| [USGS NWIS](https://waterservices.usgs.gov/) | 69,417 station-parameter days at 27 stations | Local context including specific conductance. Kept separate from the county model. |
+| [NASA Earthdata CMR](https://cmr.earthdata.nasa.gov/search/site/docs/search/api.html) and [GIBS](https://nasa-gibs.github.io/gibs-api-docs/) | 5 MOD04_L2 granule records and 3 WMTS layers | Intersecting footprints for three dates, plus on-demand map imagery. No inferred surface pollutant readings. |
+
+![The USGS cruise transect in the dark atlas](assets/bay-waters.png)
+
+## Run locally
+
+The compact data ships with the repo. No credentials are needed to run the website. Tested with Node 24 and Python 3.15 on Apple Silicon.
+
+```sh
+cd web
+npm ci
+npm run dev
+```
+
+For browser verification, build once and leave the preview running.
+
+```sh
+cd web
+npm run build
+npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
+```
+
+In a second terminal run `cd web && npm run qa`. The Playwright script uses installed Chrome by default. Set `BROWSER_CHANNEL=chromium` for a Playwright Chromium installation. It checks external services as well as local files. The only external geocoding test uses a public landmark. Artifacts are stored in ignored `output/playwright/`. Use `ATLAS_URL=https://sfbay.fanj.net npm run qa` to verify production. To recreate the screenshots and social card, run `node showcase.mjs` against the preview, then rebuild.
+
+## Reproduce the extract
+
+Use only the public datasets and your own agency credentials. The [empty template](.env.example) lists possible keys. This pipeline uses only `EPA_AQS_EMAIL`, `EPA_AQS_KEY` and `EARTHDATA_TOKEN` from the root `.env`. No password or Copernicus credential is needed.
+
+```sh
+npm ci --prefix web
+python3 -m venv .venv
+.venv/bin/python -m pip install --only-binary=:all: -r requirements.txt
+# Populate the three required fields in a local .env before the first download.
+.venv/bin/python scripts/rebuild.py --raw
+.venv/bin/python scripts/verify.py --raw
+```
+
+The rebuild caches raw responses in ignored `data/raw/`. Preserve the cache for reproducibility. Move it aside before requesting a fresh agency snapshot. Upstream corrections can change results. Review differences, source versions, coverage notes and story numbers before publishing a refresh. For an offline check of committed extracts, run `.venv/bin/python scripts/verify.py` without `--raw`. To regenerate only projections use `.venv/bin/python scripts/model_forecast.py`.
+
+## Technology and attribution
+
+React, TypeScript, Vite, Tailwind, MapLibre GL JS and Turf. All spatial joins use browser-side Turf or the same Turf implementation in a local Node preprocessing step. No database or native geospatial stack is needed.
+
+- County display shapes from [California OES](https://services.arcgis.com/BLN4oKB0N1YSgvY8/arcgis/rest/services/Counties_in_California/FeatureServer/0). Jurisdictions, place points and ZIP tabulation areas from [US Census TIGERweb](https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb).
+- Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [OpenFreeMap](https://openfreemap.org/) and [OpenMapTiles](https://openmaptiles.org/). Relief from [AWS Terrain Tiles and upstream providers](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). Imagery courtesy NASA EOSDIS GIBS. Inter, Newsreader and IBM Plex Mono are self-hosted through Fontsource.
+- Local search includes 524 Census places and ZCTA points. Additional searches use [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) on explicit submit, with an in-memory result cache and per-tab spacing. Keep public endpoint use light. The provider's one-request-per-second cap applies across the entire site. For higher traffic, configure `VITE_GEOCODER_URL` with a suitable Nominatim-compatible service and add that origin to `web/public/_headers` before building.
+- Shared links contain coordinates and the displayed place name. Avoid sharing a private address. No analytics, account or location permission is required.
+
+## Publish
+
+Deploy `web/dist` to the Cloudflare Pages direct-upload project `sf-bay-env-monitor`, production branch `main`. The public GitHub repository is the source mirror. Pushing a commit alone does not deploy the site.
+
+```sh
+npm run build --prefix web
+.venv/bin/python scripts/verify.py
+npx wrangler pages deploy web/dist --project-name=sf-bay-env-monitor --branch=main
+```
+
+Verify both hostnames, the [manifest](https://sfbay.fanj.net/data/data_manifest.json) and the [social card](https://sfbay.fanj.net/og-preview.png). Review the actual Git index before any push. Do not publish raw response bodies or credentials.
