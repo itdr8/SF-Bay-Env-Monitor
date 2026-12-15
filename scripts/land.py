@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 from common import COUNTIES, fetch, publish
+from site_fields import site_fields
 
 ARCGIS = "https://services{}.arcgis.com/{}/arcgis/rest/services/{}/FeatureServer/{}"
 CES = ARCGIS.format("1", "PCHfdHz4GlDNAhBb", "calenviroscreen50results_F_070126_gdb", 2)
@@ -20,7 +21,7 @@ def arc(tag, url, field, fields, precision=5, tol=None, where=None):
             field
             + " IN ("
             + ",".join(
-                repr(s.upper() if tag in ["cleanup", "hazard"] else s)
+                repr(s.upper() if tag in ["cleanup-v2-", "hazard"] else s)
                 for s in COUNTIES.values()
             )
             + ")"
@@ -122,14 +123,27 @@ def tracts():
     )
 
 
-def sites(haz):
+def site_source(haz):
+    """Request only public site fields, excluding staff and contact details."""
     name = "hazard" if haz else "cleanup"
     fields = (
         "epa_id,facility_name,facility_status,facility_type,permit_effective_date,permit_expiration_date"
         if haz
-        else "envirostor_id,project_name,site_type,status,status_date"
+        else "envirostor_id,project_name,site_type,status,status_date,"
+        "past_uses,potential_media_affected,potential_coc,confirmed_coc,restricted_use"
     )
-    rows, logs = arc(name, DTSC.format(int(haz)), "county", "county,city," + fields, 6)
+    return arc(
+        name if haz else "cleanup-v2-",
+        DTSC.format(int(haz)),
+        "county",
+        "county,city," + fields,
+        6,
+    )
+
+
+def sites(haz):
+    name = "hazard" if haz else "cleanup"
+    rows, logs = site_source(haz)
     sites = []
     for row in rows:
         p = row["properties"]
@@ -152,6 +166,8 @@ def sites(haz):
         sites.append(
             dict(
                 c=c,
+                city=(p["city"] or "").strip(),
+                **({} if haz else site_fields(p)),
                 pos=pos,
                 id=p["epa_id" if haz else "envirostor_id"],
                 name=p["facility_name" if haz else "project_name"],
@@ -162,6 +178,19 @@ def sites(haz):
             )
         )
     print(name, Counter(s["status"] for s in sites).most_common(12))
+    coverage = {}
+    if not haz:
+        active = [s for s in sites if s["status"] == "Active"]
+        coverage = dict(
+            activeMapped=len(active),
+            activeExcluded=sum(r["properties"]["status"] == "Active" for r in rows)
+            - len(active),
+            activeWithNamedConfirmed=sum(bool(s["confirmed"]) for s in active),
+            activeWithNamedPotential=sum(bool(s["potential"]) for s in active),
+            activeWithMediaCode=sum(bool(s["media"]) for s in active),
+            activeDryCleaning=sum("DRY CLEANING" in s["uses"] for s in active),
+        )
+
     publish(
         name,
         sites,
@@ -170,10 +199,15 @@ def sites(haz):
         len(sites),
         logs[-1]["fetched"][:10],
         "Current inventory with "
-        + ("permit dates" if haz else "latest recorded status dates")
+        + (
+            "permit dates"
+            if haz
+            else "recorded status dates. Potential and confirmed concerns are separate source lists, not concentrations or exposure assessments. Media are potential only. Unspecified values are not evidence of absence. Repeats consolidated. Incomplete label in 1970005 omitted"
+        )
         + ". No historic inventory inferred. Excludes missing/out-of-region coordinates. Facilities may also have cleanup records.",
         logs,
         excluded=len(rows) - len(sites),
+        **coverage,
     )
 
 

@@ -1,9 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, Search, MapPin, X, LoaderCircle } from 'lucide-react'
-import { county, landmarks, type Data, type Place, type Pos } from './data'
+import { ArrowUpRight, Search, MapPin, X, LoaderCircle, FolderOpen } from 'lucide-react'
+import { county, landmarks, type Data, type Place, type Pos, type Site } from './data'
+
+import { title, siteId } from './siteData'
 
 const normalized = (q: string) => q.trim().replace(/\s+/g, ' ').toLowerCase()
-export default function Finder({ d, go }: { d: Data; go: (p: Place) => void }) {
+export default function Finder({
+  d,
+  go,
+  openSite,
+}: {
+  d: Data
+  go: (p: Place) => void
+  openSite: (s: Site) => void
+}) {
   const [confirm, prompt] = useState(false)
   const [text, type] = useState('')
   const [open, show] = useState(false)
@@ -47,6 +57,11 @@ export default function Finder({ d, go }: { d: Data; go: (p: Place) => void }) {
     go(p)
     ;(document.activeElement as HTMLElement)?.blur()
   }
+  function file(s: Site) {
+    dismiss()
+    openSite(s)
+    ;(document.activeElement as HTMLElement)?.blur()
+  }
   async function submit(consent = false) {
     const q = normalized(text)
     if (!q || busy) return
@@ -55,6 +70,20 @@ export default function Finder({ d, go }: { d: Data; go: (p: Place) => void }) {
     if (local) {
       select(local)
       return
+    }
+    if (!consent && q.length >= 3) {
+      const exact = d.sites.filter(
+        (s) => siteId(s).toLowerCase() === q || s.id.toLowerCase() === q || normalized(s.name) === q,
+      )
+      if (exact.length === 1) {
+        file(exact[0])
+        return
+      }
+      if (exact.length > 1) {
+        update(q)
+        warn('Multiple local site files match. Choose one below.')
+        return
+      }
     }
     if (!consent) {
       prompt(true)
@@ -102,6 +131,13 @@ export default function Finder({ d, go }: { d: Data; go: (p: Place) => void }) {
     (query && normalized(text) === query
       ? entries.filter((p) => normalized(p.name).includes(query)).slice(0, 6)
       : [])
+  const localFiles =
+    !results && query.length >= 3 && normalized(text) === query
+      ? d.sites
+          .filter((s) => siteId(s).toLowerCase().includes(query) || normalized(s.name).includes(query))
+          .sort((a, b) => Number(normalized(b.name) === query) - Number(normalized(a.name) === query))
+          .slice(0, 4)
+      : []
   return (
     <div ref={wrap} className="finder">
       <form
@@ -115,7 +151,7 @@ export default function Finder({ d, go }: { d: Data; go: (p: Place) => void }) {
         <Search size={19} />
         <input
           aria-label="Search the Bay Area"
-          placeholder="Search a place, city or ZIP"
+          placeholder="Place, ZIP or site ID"
           spellCheck={false}
           autoCorrect="off"
           value={text}
@@ -124,7 +160,10 @@ export default function Finder({ d, go }: { d: Data; go: (p: Place) => void }) {
           onFocus={() => show(true)}
           onClick={() => show(true)}
           onKeyDown={(e) => {
-            if (e.key === 'Escape') dismiss()
+            if (e.key === 'Escape') {
+              e.stopPropagation()
+              dismiss()
+            }
           }}
           onChange={(e) => {
             type(e.target.value)
@@ -181,6 +220,22 @@ export default function Finder({ d, go }: { d: Data; go: (p: Place) => void }) {
                   {p.name}
                 </button>
               ))}
+              {localFiles.length > 0 && (
+                <div className="suggest-files">
+                  <div className="eyebrow">Site files</div>
+                  {localFiles.map((s) => (
+                    <button key={s.id} className="result" onClick={() => file(s)}>
+                      <FolderOpen size={15} />
+                      <span>
+                        {title(s.name)}
+                        <small>
+                          {title(s.city) || d.atlas.regions[s.c].name} · {siteId(s)}
+                        </small>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
               {results?.length === 0 && <p>No match inside the nine counties. Add a city or ZIP.</p>}
               {!results && (
                 <button className="result accent" onClick={() => void submit()}>
@@ -191,7 +246,7 @@ export default function Finder({ d, go }: { d: Data; go: (p: Place) => void }) {
             </>
           )}
           <div className="note">
-            City, ZIP and landmark suggestions stay in this tab. Online searches require confirmation.
+            Place and site suggestions stay in this tab. Online searches require confirmation.
           </div>
         </div>
       )}

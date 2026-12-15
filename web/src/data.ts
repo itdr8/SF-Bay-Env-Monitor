@@ -4,7 +4,7 @@ import type { FeatureCollection, MultiPolygon, Polygon } from 'geojson'
 export type Pos = [number, number]
 export type Lever = [number, number, number]
 export type Pillar = 'Air' | 'Land' | 'Water'
-export type Mode = 'Explore' | 'Compare' | 'Simulator' | 'Stories' | 'Sources'
+export type Mode = 'Explore' | 'Compare' | 'Simulator' | 'Stories' | 'Sources' | 'Files'
 export type Place = { name: string; pos: Pos; c: string }
 export type Pin = Place & { source?: string; detail?: string }
 export type Metric =
@@ -17,7 +17,15 @@ export type Station = Place & {
   last?: Record<string, [string, number]>
 }
 export type Site = Place & {
-  haz: boolean
+  haz?: boolean
+  city: string
+  uses?: string[]
+  media?: string[]
+  confirmed?: string[]
+  potential?: string[]
+  confirmedNotes?: string[]
+  potentialNotes?: string[]
+  restricted?: boolean | null
   id: string
   type: string
   status: string
@@ -49,6 +57,8 @@ export type Source = {
   coverage: string | string[]
   caveats: string
   records: number
+  excluded?: number
+  activeExcluded?: number
   requests: { url: string; fetched: string }[]
 }
 export type Data = {

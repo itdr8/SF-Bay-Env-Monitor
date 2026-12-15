@@ -119,7 +119,7 @@ function coverage({ d, c, k, y }: Settings) {
     y
   )
 }
-export function Overview({ s, simulate }: { s: Settings; simulate: () => void }) {
+export function Overview({ s, simulate, files }: { s: Settings; simulate: () => void; files: () => void }) {
   const { d, c, k, l, pillar, y, change, metric } = s
   const value = get(d, c, y, k, l)
   const land = pillar === 'Land'
@@ -173,6 +173,9 @@ export function Overview({ s, simulate }: { s: Settings; simulate: () => void })
         )}
         {land ? (
           <div className="land-note">
+            <button className="file-entry" onClick={files}>
+              <Factory size={16} /> Browse site files <ArrowRight size={15} />
+            </button>
             <b>{fmt(sites.tracts, 0)} census tracts</b>
             <p>
               CalEnviroScreen 5.0 ranks communities across California. A higher percentile means greater
@@ -251,6 +254,7 @@ export function Passport({
   close,
   simulate,
   compare,
+  nearby,
   compact = false,
 }: {
   pin: Pin
@@ -258,6 +262,7 @@ export function Passport({
   close: () => void
   simulate: () => void
   compare: () => void
+  nearby: () => void
   compact?: boolean
 }) {
   const { d, l } = s
@@ -349,6 +354,9 @@ export function Passport({
           {sites[0].item.status}
           {sites[0].item.date ? ' · ' + sites[0].item.date : ''}
         </p>
+        <button className="file-entry" onClick={nearby}>
+          <MapPin size={14} /> Browse nearby sites <ArrowRight size={14} />
+        </button>
       </div>
       <div className="passport-part">
         <h3>
@@ -703,6 +711,24 @@ export function Sources({ d, close }: { d: Data; close: () => void }) {
         active and certified cleanups plus hazardous-waste facilities. A status date is a milestone, not a
         complete history. Site counts describe records, which may share locations. Snapshots stay fixed as
         the timeline moves.
+      </p>
+      <h3>Site files</h3>
+      <p>
+        DTSC export dates are listed in the source register. Counts are mapped records, including cases that
+        share coordinates. Active is the agency status. Certified includes follow-up and maintenance
+        variants. Other includes referrals, evaluations and closed cases. Waste denotes a separate facility
+        inventory.
+      </p>
+      <p>
+        A confirmed concern is a substance or material in DTSC’s confirmed list. A potential concern may
+        also appear there. The potential media field applies to the site as a whole. It does not connect a
+        substance to a particular sample. Status-only entries are shown separately. Missing fields provide
+        no assurance of safety.
+      </p>
+      <p>
+        Filters use exact source labels. Nearby searches use straight-line distance to a site point. A
+        search ring does not show a plume or exposure zone. Chemical guides give general context only. The
+        official record may contain newer information.
       </p>
       <h3>Water</h3>
       <p>

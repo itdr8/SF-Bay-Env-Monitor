@@ -22,9 +22,30 @@ For example, the 2025 PM₂.₅ regional mean is 6.0 µg/m³ across 16 stations 
 
 **Water.** [CEDEN](scripts/ceden.py) selects dissolved oxygen (mg/L) and temperature (°C) within a regional bounding box, then clips to the nine counties. It filters rejected or censored results and applies broad screening limits of 0–30 mg/L and −3 to 50 °C. Unknown QA can remain. The [USGS cruise series](scripts/cruise.py) uses oxygen and temperature at 1 m and the published station coordinates. Within a station, daily replicates are averaged before annual averaging. Each county uses the median station mean across these two programs. A single-sample site can qualify. This makes changing sample locations and seasons particularly important. [NWIS](scripts/water.py) adds daily station context but is excluded from these aggregates. Tides and dissolved salts affect conductance. Do not use these maps to evaluate drinking water or swimming safety.
 
-**Land.** [CalEnviroScreen 5.0 and EnviroStor](scripts/land.py) are snapshots. The former combines several underlying data vintages. The atlas uses a median of scored tract percentiles. Missing scores stay null. The cleanup count uses the exact status Active. Certified includes statuses beginning with Certified. The hazard inventory includes closed sites. Local counts include all records within five kilometers, so one property can appear under multiple programs. Milestones are the recorded status or permit dates. No prior annual land values are reconstructed. The remediation path is an explicit inventory assumption only.
+**Land.** [CalEnviroScreen 5.0 and EnviroStor](scripts/land.py) are snapshots. The former combines several underlying data vintages. The atlas uses a median of scored tract percentiles. Missing scores stay null. The cleanup count uses the exact status Active. Certified includes statuses beginning with Certified. The hazard inventory includes closed sites. The passport summary counts records within five kilometers. The directory allows narrower searches. One property can appear under multiple programs. Milestones are the recorded status or permit dates. No prior annual land values are reconstructed. The remediation path is an explicit inventory assumption only.
 
 **Imagery.** Terra's MOD04_L2 6.1 metadata is limited to the bounding box and selected days in November 2018 and September 2020 and 2025. A footprint that intersects the box need not contain a valid retrieval at any given point. The dated GIBS tiles are independent. The map never synthesizes future satellite imagery.
+
+## Site files
+
+[DTSC’s cleanup export](https://services3.arcgis.com/Oy2JTCD10wkoelxS/arcgis/rest/services/Envirostor_Public_Data_Export/FeatureServer/0) returned 2,981 records for the nine named counties. Of these, 68 lacked points within the geographic bounds, including five active records at (0, 0). The separate [waste facility export](https://services3.arcgis.com/Oy2JTCD10wkoelxS/arcgis/rest/services/Envirostor_Public_Data_Export/FeatureServer/1) returned 241, of which 238 passed the coordinate check. See the [request manifest](web/public/data/data_manifest.json) for retrieval times and hashes. All site information is a snapshot. The timeline is hidden while browsing files.
+
+The directory includes 3,151 mapped records. The program county comes from DTSC. Turf checks the point against simplified jurisdiction boundaries for the Eco Passport. In this snapshot 27 mapped records fall outside the named county polygon, including two outside all nine polygons. Those two have no passport. No active cleanup point failed the county check. Boundary discrepancies may reflect generalization or source coordinates. The app preserves the supplied point and warns on the individual file.
+
+| Active cleanup field | Count out of 365 | Interpretation |
+| --- | ---: | --- |
+| Confirmed concern | 295 | Named material or substance in `confirmed_coc`. Five more entries contain only a review status. |
+| Potential concern | 285 | Named entry in `potential_coc`. Potential and confirmed lists can overlap. |
+| Potential medium | 298 | A code other than NONE SPECIFIED. An agency code may convey status rather than identify a medium. |
+| Past use | 294 | Named use after ignoring blank, unspecified, none and unknown labels. Dry cleaning appears in 95 of these files. |
+| Restricted use | 84 | YES in `restricted_use`. A NO flag does not establish suitability for a particular use. |
+
+[Field parsing](scripts/site_fields.py) preserves commas inside chemical names and numeric locants. Repeated values are consolidated within each source field. “Under Investigation” and “No Contaminants found” are source notes. An incomplete `Copp` token in `01970005` is omitted and flagged. A substance listed in both fields appears once in the card, with the overlap stated. Filtering by either field includes the union without counting a record twice. Each filter must match the same site. The media field does not assign a chemical to soil, water or air.
+
+Names, generic guide text and the agency's status convey no measured concentration, exposure estimate, cleanup progress percentage or health assessment. The [EPA vapor intrusion guide](https://www.epa.gov/vaporintrusion/what-vapor-intrusion) explains the distinction between vapor in the subsurface and entry into buildings. Guide links are general references. Site-specific information comes from the DTSC export.
+
+Cleanup identifiers are left-padded to eight digits for case links. The GIS query uses the original export ID. Waste permits use EPA facility identifiers. The map groups nearby dots at low zoom. Clicking a group zooms the map. Locations shared by several records have links to the other records. Distance is the great-circle distance between the pin and the recorded point, inclusive of the selected radius. The ring is unrelated to the direction or extent of any release.
+
 
 ## Baseline model
 

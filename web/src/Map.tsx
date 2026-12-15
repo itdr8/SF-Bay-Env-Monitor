@@ -8,7 +8,7 @@ import {
   type MapMouseEvent,
   type StyleSpecification,
 } from 'maplibre-gl'
-import { bbox, featureCollection, point } from '@turf/turf'
+import { bbox, featureCollection, point, circle } from '@turf/turf'
 import { Compass, LocateFixed, Minus, Plus, X } from 'lucide-react'
 import {
   measuredDays,
@@ -24,11 +24,13 @@ import {
   type Pin,
   type Pillar,
   type Pos,
+  type Site,
 } from './data'
 import 'maplibre-gl/dist/maplibre-gl.css'
+import { colors, groupFor, siteId, type Entry } from './siteData'
 
 setWorkerUrl(workerUrl)
-export type Camera = { pos?: Pos; zoom?: number; c?: string }
+export type Camera = { pos?: Pos; zoom?: number; c?: string; files?: boolean; km?: number }
 export type Lens = { on: boolean; index: number; opacity: number; date: string }
 type Props = {
   d: Data
@@ -41,6 +43,10 @@ type Props = {
   pin?: Pin
   cam: Camera
   lens: Lens
+  onSite: (site: Site) => void
+  entries?: Entry[]
+  selected?: Site
+  radius?: number
   onPin: (pos: Pos, name?: string, source?: string, detail?: string) => void
   home: () => void
 }
@@ -92,6 +98,14 @@ function basemap(d: Data, dark: boolean): StyleSpecification {
       counties: { type: 'geojson', data: d.counties },
       tint: { type: 'geojson', data: d.counties },
       sensors: { type: 'geojson', data: featureCollection([]) },
+      directory: {
+        type: 'geojson',
+        data: featureCollection([]),
+        cluster: true,
+        clusterMaxZoom: 11,
+        clusterRadius: 44,
+      },
+      radius: { type: 'geojson', data: featureCollection([]) },
       tracts: { type: 'geojson', data: d.tracts },
       cities: {
         type: 'geojson',
@@ -306,6 +320,57 @@ function basemap(d: Data, dark: boolean): StyleSpecification {
         paint: { 'text-color': labels, 'text-halo-width': 1.3, 'text-halo-color': land },
       },
       {
+        id: 'radius-area',
+        type: 'fill',
+        source: 'radius',
+        paint: { 'fill-color': dark ? '#8edbc3' : '#086657', 'fill-opacity': 0.07 },
+      },
+      {
+        id: 'radius-ring',
+        type: 'line',
+        source: 'radius',
+        paint: { 'line-color': dark ? '#a8f7e6' : '#116656', 'line-dasharray': [3, 2], 'line-width': 2 },
+      },
+      {
+        id: 'file-points',
+        type: 'circle',
+        source: 'directory',
+        filter: ['!', ['has', 'point_count']],
+        paint: {
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 3.7, 13, 5.4],
+          'circle-color': ['get', 'shade'],
+          'circle-stroke-color': '#fffdf5',
+          'circle-stroke-width': 1.6,
+        },
+      },
+      {
+        id: 'file-bubbles',
+        type: 'circle',
+        source: 'directory',
+        filter: ['has', 'point_count'],
+        paint: {
+          'circle-radius': ['step', ['get', 'point_count'], 11, 10, 13, 100, 16, 1000, 19],
+          'circle-color': dark ? '#b4e0cd' : '#15594f',
+          'circle-opacity': 0.94,
+          'circle-stroke-color': dark ? '#25423f' : '#fffdf5',
+          'circle-stroke-width': 1.7,
+        },
+      },
+      {
+        id: 'file-numbers',
+        type: 'symbol',
+        source: 'directory',
+        filter: ['has', 'point_count'],
+        layout: {
+          'text-field': ['to-string', ['get', 'point_count']],
+          'text-allow-overlap': true,
+          'text-ignore-placement': true,
+          'text-font': ['Noto Sans Bold'],
+          'text-size': 11,
+        },
+        paint: { 'text-color': dark ? '#163d35' : '#fffdf5' },
+      },
+      {
         id: 'halo',
         type: 'circle',
         source: 'sensors',
@@ -334,15 +399,19 @@ function coords(cam: Camera, d: Data, el: HTMLElement) {
   const mobile = el.clientWidth < 760
   const pad = mobile
     ? {
-        top: 114,
+        top: cam.files ? 133 : 114,
         left: 24,
-        bottom: cam.pos ? Math.min(el.clientHeight - 138, Math.round(el.clientHeight * 0.45) + 124) : 270,
+        bottom: cam.files
+          ? Math.min(el.clientHeight - 138, Math.round(el.clientHeight * 0.49) + 70)
+          : cam.pos
+            ? Math.min(el.clientHeight - 138, Math.round(el.clientHeight * 0.45) + 124)
+            : 270,
         right: 24,
       }
-    : { left: Math.min(412, el.clientWidth * 0.34), right: 80, top: 73, bottom: 123 }
+    : { left: Math.min(412, el.clientWidth * 0.34), right: 80, top: 73, bottom: cam.files ? 52 : 123 }
   const width = el.clientWidth - pad.left - pad.right
-  const height = Math.max(200, el.clientHeight - pad.top - pad.bottom)
-  const scale = Math.min(height / 2.04, width / 2.38)
+  const height = Math.max(cam.files ? 64 : 200, el.clientHeight - pad.top - pad.bottom)
+  const scale = Math.min(height / (cam.files ? 2.42 : 2.04), width / 2.38)
   let zoom = Math.log2((360 * scale) / 512)
   let center: Pos = [-122.23, 37.89]
   if (cam.c && cam.c !== 'bay') {
@@ -352,6 +421,10 @@ function coords(cam: Camera, d: Data, el: HTMLElement) {
     zoom =
       cam.c === '075' ? 11.1 : Math.log2((360 * Math.min(width / (e - w), (height * 0.78) / (n - s))) / 620)
   }
+  if (cam.pos && cam.km) {
+    const spanKm = 40075 * Math.cos((cam.pos[1] * Math.PI) / 180)
+    zoom = Math.log2((spanKm * Math.min(height, width)) / (512 * cam.km * 2.18))
+  }
   return {
     center: cam.pos || center,
     zoom: cam.zoom ?? zoom,
@@ -359,7 +432,7 @@ function coords(cam: Camera, d: Data, el: HTMLElement) {
   }
 }
 export default function MapView(props: Props) {
-  const { d, dark, c, pillar, k, y, l, pin, cam, lens } = props
+  const { d, dark, c, pillar, k, y, l, pin, cam, lens, entries, selected, radius } = props
   const container = useRef<HTMLDivElement>(null),
     map = useRef<Libre | null>(null),
     latest = useRef(props)
@@ -405,17 +478,43 @@ export default function MapView(props: Props) {
       else setWarning('A map layer could not load.')
     })
     const feature = (e: MapMouseEvent) =>
-      m.getLayer('points') ? m.queryRenderedFeatures(e.point, { layers: ['points'] })[0] : null
+      m.getLayer('points')
+        ? m.queryRenderedFeatures(e.point, { layers: ['points', 'file-points', 'file-bubbles'] })[0]
+        : null
     m.on('mousemove', (e) => {
       const f = feature(e)
       m.getCanvas().style.cursor = f ? 'pointer' : 'crosshair'
-      if (f) setTip({ x: e.point.x, y: e.point.y, name: f.properties.name, text: f.properties.text })
+      if (f?.properties.cluster)
+        setTip({
+          x: e.point.x,
+          y: e.point.y,
+          name: f.properties.point_count + ' grouped records',
+          text: 'Zoom in to inspect sites',
+        })
+      else if (f) setTip({ x: e.point.x, y: e.point.y, name: f.properties.name, text: f.properties.text })
       else setTip(undefined)
     })
     m.on('mouseout', () => setTip(undefined))
     m.on('click', (e) => {
       const f = feature(e)
-      if (f && f.geometry.type === 'Point')
+      if (f?.properties.cluster && f.geometry.type === 'Point') {
+        const pos = f.geometry.coordinates.slice(0, 2) as Pos
+        const entries = latest.current.entries
+        const target = m.getSource('directory') as GeoJSONSource
+        void target
+          .getClusterExpansionZoom(f.properties.cluster_id)
+          .then((zoom) => {
+            if (latest.current.entries !== entries || map.current !== m) return
+            m.easeTo({
+              ...coords({ pos, zoom: Math.min(zoom + 0.35, 16), files: true }, d, el),
+              duration: window.matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 540,
+            })
+          })
+          .catch(() => setTip(undefined))
+      } else if (f?.properties.siteKey) {
+        const site = latest.current.d.sites.find((x) => x.id === f.properties.siteKey)
+        if (site) latest.current.onSite(site)
+      } else if (f && f.geometry.type === 'Point')
         latest.current.onPin(
           [Number(f.properties.x), Number(f.properties.y)],
           f.properties.name,
@@ -441,6 +540,20 @@ export default function MapView(props: Props) {
       })
   }, [cam, d])
   useEffect(() => {
+    if (!selected || !map.current) return
+    const el = document.createElement('div')
+    el.className = 'selected-site'
+    el.style.color = colors[groupFor(selected)]
+    el.setAttribute('aria-label', 'Selected site ' + siteId(selected))
+    const label = document.createElement('span')
+    label.textContent = short(selected.name)
+    el.appendChild(label)
+    const marker = new Marker({ element: el }).setLngLat(selected.pos).addTo(map.current)
+    return () => {
+      marker.remove()
+    }
+  }, [selected, ready, dark])
+  useEffect(() => {
     if (!pin || !map.current) return
     const el = document.createElement('div')
     el.className = 'pin'
@@ -453,7 +566,10 @@ export default function MapView(props: Props) {
     const m = map.current
     if (!m || !ready || !m.getLayer('points')) return
     const land = pillar === 'Land',
-      tract = land && (k === 'pct' || k === 'pollution')
+      tract = land && !entries && (k === 'pct' || k === 'pollution')
+    void (m.getSource('radius') as GeoJSONSource).setData(
+      radius && pin ? circle(pin.pos, radius, { units: 'kilometers', steps: 96 }) : featureCollection([]),
+    )
     m.setFilter('chosen', ['==', 'c', c])
     m.setLayoutProperty('tract-fill', 'visibility', tract ? 'visible' : 'none')
     m.setLayoutProperty('tract-lines', 'visibility', tract ? 'visible' : 'none')
@@ -472,28 +588,32 @@ export default function MapView(props: Props) {
         properties: { shade: color(k, get(d, f.properties.c, y, k, l)) },
       })),
     })
-    m.setPaintProperty('tint', 'fill-opacity', tract ? 0 : lens.on ? 0.08 : dark ? 0.47 : 0.34)
+    m.setPaintProperty('tint', 'fill-opacity', tract || entries ? 0 : lens.on ? 0.08 : dark ? 0.47 : 0.34)
     const points = []
     if (land) {
-      for (const s of d.sites) {
-        const haz = s.haz
-        if (!haz && s.status !== 'Active' && !s.status.startsWith('Certified')) continue
-        if (
-          (k === 'active' && (haz || s.status !== 'Active')) ||
-          (k === 'certified' && (haz || !s.status.startsWith('Certified')))
-        )
-          continue
+      for (const s of entries ? entries.map((r) => r.site) : d.sites) {
+        const haz = !!s.haz
+        if (!entries) {
+          if (!haz && s.status !== 'Active' && !s.status.startsWith('Certified')) continue
+          if (
+            (k === 'active' && (haz || s.status !== 'Active')) ||
+            (k === 'certified' && (haz || !s.status.startsWith('Certified')))
+          )
+            continue
+        }
         points.push(
           point(s.pos, {
+            siteKey: s.id,
+            partial: false,
             x: s.pos[0],
             y: s.pos[1],
             name: short(s.name || s.id),
             source: 'DTSC',
-            text: [s.id, s.type, s.status, s.date && (haz ? 'Permit ' : 'Status ') + s.date]
+            text: [siteId(s), s.type, s.status, s.date && (haz ? 'Permit ' : 'Status ') + s.date]
               .filter(Boolean)
               .join(' · '),
-            shade: haz ? '#76558d' : s.status === 'Active' ? '#a04732' : '#176153',
-            radius: 3.3,
+            shade: colors[groupFor(s)],
+            radius: entries && entries.length < 120 ? 5 : 3.3,
           }),
         )
       }
@@ -513,6 +633,7 @@ export default function MapView(props: Props) {
             x: s.pos[0],
             y: s.pos[1],
             name: s.name,
+            siteKey: '',
             partial,
             source: s.source,
             text: `${s.id} · ${y} · ${info[k][0]} ${fmt(accepted ?? v)} ${info[k][1]} · ${sample}`,
@@ -522,8 +643,11 @@ export default function MapView(props: Props) {
         )
       }
     }
-    void (m.getSource('sensors') as GeoJSONSource).setData(featureCollection(points))
-  }, [d, pillar, c, k, y, l, ready, dark, lens.on])
+    const group = entries && entries.length > 30
+    const features = featureCollection(points)
+    void (m.getSource('sensors') as GeoJSONSource).setData(group ? featureCollection([]) : features)
+    void (m.getSource('directory') as GeoJSONSource).setData(group ? features : featureCollection([]))
+  }, [d, pillar, c, k, y, l, ready, dark, lens.on, entries, radius, pin])
   useEffect(() => {
     const m = map.current
     if (!m || !ready || !m.getLayer('boundary')) return

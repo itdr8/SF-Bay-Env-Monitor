@@ -1,6 +1,7 @@
 import { chromium } from 'playwright'
 import { strict as assert } from 'node:assert'
 import { mkdir, writeFile } from 'node:fs/promises'
+import sharp from 'sharp'
 const root = process.env.ATLAS_URL || 'http://127.0.0.1:4173'
 const browser = await chromium.launch({
   channel: process.env.BROWSER_CHANNEL || 'chrome',
@@ -62,6 +63,227 @@ const snap = async (p, name) => {
   await p.waitForTimeout(900)
   await p.screenshot({ path: dir + '/' + name + '.png' })
 }
+async function checkMapGroup(p) {
+  // Locate a drawn teal group, independent of font loading and upstream basemap changes.
+  const { data, info } = await sharp(await p.screenshot())
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  const isGroup = (x, y) => {
+    const i = (y * info.width + x) * 3
+    return Math.abs(data[i] - 21) < 20 && Math.abs(data[i + 1] - 89) < 20 && Math.abs(data[i + 2] - 79) < 20
+  }
+  let hit = false
+  for (let y = 210; y < info.height - 140 && !hit; y += 6) {
+    for (let x = 515; x < info.width - 200; x += 6) {
+      if (
+        !isGroup(x, y) ||
+        !isGroup(x - 4, y) ||
+        !isGroup(x + 4, y) ||
+        !isGroup(x, y + 4) ||
+        !isGroup(x, y - 4)
+      )
+        continue
+      await p.mouse.move(x, y)
+      await p.waitForTimeout(75)
+      const label = await p
+        .locator('.map-tip b')
+        .textContent({ timeout: 300 })
+        .catch(() => '')
+      if (!label?.includes('grouped records')) continue
+      const canvas = p.locator('.maplibregl-canvas')
+      const before = await canvas.screenshot()
+      await p.mouse.click(x, y)
+      await p.waitForTimeout(1000)
+      assert(!before.equals(await canvas.screenshot()))
+      assert.equal(await p.locator('.results-label b').innerText(), '3,151 records')
+      assert.equal(await p.locator('.radius-box').count(), 0)
+      hit = true
+      break
+    }
+  }
+  assert(hit, 'No clickable map group found')
+}
+async function verifyFiles(p) {
+  const files = p.locator('.site-panel')
+  const result = () => p.locator('.results-label b').innerText()
+  const group = (name) => p.locator('.file-groups button').filter({ hasText: name }).click()
+  const search = p.getByLabel('Find a site', { exact: true })
+  const choose = (id) => p.locator('[data-site="' + id + '"]').click()
+  const record = p.getByTestId('site-record')
+  const back = () => p.locator('.file-back').click()
+  const pce = 'Tetrachloroethylene (PCE)'
+  await press(p, 'Browse site files')
+  assert.equal(await result(), '3,151 records')
+  assert.equal(await p.locator('.timeline').count(), 0)
+  await p.waitForTimeout(1000)
+  await checkMapGroup(p)
+  await p.locator('nav').getByText('Site files', { exact: true }).click()
+  pass('grouped records on MapLibre zoom in without dropping a pin')
+  await group('Active')
+  assert.equal(await result(), '365 records')
+  await p.getByLabel('Past use').selectOption('DRY CLEANING')
+  assert.equal(await result(), '95 records')
+  await snap(p, 'dry-cleaners')
+  await p.getByLabel('Past use').selectOption('')
+  await p.getByLabel('Contaminant', { exact: true }).selectOption(pce)
+  assert.equal(await result(), '176 records')
+  await press(p, 'Potential')
+  assert.equal(await result(), '169 records')
+  await press(p, 'Either')
+  assert.equal(await result(), '176 records')
+  await p.getByLabel('Site county').selectOption('085')
+  await press(p, 'More filters')
+  await p.getByLabel('Potential media').selectOption('SV')
+  await search.fill('Saving Cleaners')
+  assert.equal(await result(), '1 record')
+  await p.getByLabel('Land use restriction listed').check()
+  assert.equal(await result(), '0 records')
+  await p.getByLabel('Land use restriction listed').uncheck()
+  await choose('60003267')
+  await record.waitFor()
+  assert.match(await record.innerText(), /Saving Cleaners/)
+  assert.match(await record.innerText(), /Confirmed concerns · 7/)
+  assert.match(await record.innerText(), /Soil vapor/)
+  assert.match(await record.innerText(), /None listed/)
+  assert.match(
+    await record.getByText('DTSC record', { exact: true }).getAttribute('href'),
+    /services3\.arcgis\.com.*60003267/,
+  )
+  assert.match(await record.locator('.record-source').getAttribute('href'), /global_id=60003267/)
+  await press(p, pce)
+  assert(await record.getByText(/perchloroethylene/).isVisible())
+  await press(p, 'Copy site link')
+  const url = await p.evaluate(() => navigator.clipboard.readText())
+  assert.equal(url, 'https://sfbay.fanj.net/#site=60003267')
+  await back()
+  assert.equal(await result(), '1 record')
+  await choose('60003267')
+  await press(p, pce)
+  await record.getByText(/Find confirmed listings/).click()
+  assert.equal(await result(), '332 records')
+  await press(p, 'Reset filters')
+  await search.fill('CAT000613943')
+  await choose('CAT000613943')
+  assert.match(await record.innerText(), /waste facility permit record/)
+  assert.doesNotMatch(await record.innerText(), /Confirmed concerns/)
+  await back()
+  await search.fill('07280002')
+  await choose('07280002')
+  assert.match(await record.locator('.record-source').getAttribute('href'), /global_id=07280002/)
+  await back()
+  await search.fill('01020001')
+  await choose('01020001')
+  await record.locator('.same-point summary').click()
+  const id = await record.locator('.record-label').innerText()
+  await record.locator('.same-point button').first().click()
+  assert.notEqual(await record.locator('.record-label').innerText(), id)
+  await back()
+  await search.fill('07990015')
+  await choose('07990015')
+  assert(await record.getByText(/outside the atlas/).isVisible())
+  assert.equal(await record.getByText('Eco Passport here').count(), 0)
+  pass('site filters, confirmed vs potential, agency links, permits, co-location, boundary exceptions')
+  await p.goto('about:blank')
+  await p.goto(root + '/' + new URL(url).hash)
+  await record.getByText('Saving Cleaners', { exact: true }).waitFor()
+  await p.locator('.selected-site').waitFor()
+  assert.equal(p.url(), root + '/')
+  await snap(p, 'site-file')
+  await press(p, 'Eco Passport here')
+  await press(p, 'Browse nearby sites')
+  for (const [radius, expected] of [
+    ['5 km', 95],
+    ['3 km', 32],
+    ['1 km', 5],
+    ['500 m', 2],
+  ]) {
+    await files.getByRole('button', { name: radius, exact: true }).click()
+    assert.equal(await result(), expected + ' records')
+    assert.equal(await p.locator('.file-list button').first().getAttribute('data-site'), '60003267')
+  }
+  await snap(p, 'nearby')
+  const pin = await p.locator('.maplibregl-marker.pin').boundingBox()
+  assert(pin)
+  await p.mouse.click(pin.x + pin.width / 2, pin.y + pin.height - 1)
+  await record.getByText('Saving Cleaners', { exact: true }).waitFor()
+  assert.equal(p.url(), root + '/')
+  await press(p, 'Copy site link')
+  assert.equal(await p.evaluate(() => navigator.clipboard.readText()), url)
+  await back()
+  assert.equal(await result(), '2 records')
+  await press(p, 'All counties')
+  assert.equal(await result(), '3,151 records')
+  await press(p, 'Close site files')
+  await press(p, 'Fit Bay Area')
+  pass('site link reload, Eco Passport, 4 ring distances, rendered map click and private sharing')
+  const main = p.getByLabel('Search the Bay Area')
+  const network = []
+  p.on('request', (req) => {
+    if (req.url().startsWith(root + '/api/place')) network.push(req)
+  })
+  await main.fill('Saving Cleaners')
+  await p.locator('.suggest-files').getByText('Saving Cleaners', { exact: false }).first().click()
+  await record.getByText('Saving Cleaners', { exact: true }).waitFor()
+  await main.fill('07280002')
+  await main.press('Enter')
+  await record.getByText(/Zeneca Richmond/i).waitFor()
+  assert.equal(network.length, 0)
+  assert.equal(p.url(), root + '/')
+  await press(p, 'Fit Bay Area')
+  await p.goto(root + '/#sites')
+  await p.locator('.file-search').waitFor()
+  assert.equal(await result(), '3,151 records')
+  assert.equal(p.url(), root + '/')
+  await press(p, 'Fit Bay Area')
+  pass('directory link and local site lookup by name and ID')
+}
+async function verifyMobileFiles(p) {
+  await p.locator('nav').getByText('Site files', { exact: true }).click()
+  await p.getByLabel('Find a site').waitFor()
+  await press(p, 'Filters')
+  await p.getByLabel('Past use').selectOption('DRY CLEANING')
+  await p.locator('.file-groups button').filter({ hasText: 'Active' }).click()
+  assert.equal(await p.locator('.results-label b').innerText(), '95 records')
+  await p.getByLabel('Find a site').fill('60003267')
+  await p.locator('[data-site="60003267"]').click()
+  await snap(p, 'mobile-record')
+  await press(p, 'Dark atlas')
+  await press(p, 'Tetrachloroethylene (PCE)')
+  assert(await p.locator('.chemical-note').isVisible())
+  await snap(p, 'mobile-guide')
+  await p.keyboard.press('Escape')
+  assert.equal(await p.locator('.results-label b').innerText(), '1 record')
+  await press(p, 'Close site files')
+  await press(p, 'Light atlas')
+  for (const [width, height] of [
+    [320, 640],
+    [390, 844],
+    [760, 920],
+    [980, 735],
+    [1152, 768],
+    [1440, 900],
+  ]) {
+    await p.setViewportSize({ width, height })
+    await p.locator('nav').getByText('Site files', { exact: true }).click()
+    const ok = await p.evaluate(() => {
+      const drawer = document.querySelector('.drawer')
+      const boxes = ['.brand', 'nav', '.utilities'].map((s) =>
+        document.querySelector(s).getBoundingClientRect(),
+      )
+      return (
+        document.documentElement.scrollWidth <= innerWidth &&
+        drawer.scrollWidth <= drawer.clientWidth + 1 &&
+        boxes.every((b) => b.left >= -1 && b.right <= innerWidth + 1) &&
+        (innerWidth < 760 || (boxes[0].right <= boxes[1].left + 1 && boxes[1].right <= boxes[2].left + 1))
+      )
+    })
+    assert(ok, 'Navigation or site drawer overflow ' + width)
+    await press(p, 'Close site files')
+  }
+  pass('mobile site filters, dark guide, keyboard back and six viewport widths')
+}
+
 let p
 try {
   p = await start(1440, 900)
@@ -93,6 +315,7 @@ try {
   await p.getByLabel('Map metric').selectOption('active')
   assert.equal(await p.getByTestId('reading').innerText(), '365')
   await snap(p, 'land')
+  await verifyFiles(p)
   await press(p, 'Water')
   assert.equal(await p.getByTestId('reading').innerText(), '8.8')
   await snap(p, 'water')
@@ -250,6 +473,8 @@ try {
     ),
   )
   pass('mobile layers, passport and simulator')
+  await p.locator('.brand').click()
+  await verifyMobileFiles(p)
 } catch (e) {
   failures.push(String(e).slice(0, 500))
   if (p && !p.isClosed()) await snap(p, 'failure').catch(() => {})

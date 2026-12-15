@@ -1,6 +1,7 @@
 """Audit the committed extracts, model invariants and publishable files without logging secrets."""
 
 import hashlib
+import json
 import re
 import sys
 from datetime import datetime
@@ -10,10 +11,66 @@ from common import CFG, COUNTIES, OUT, RAW, ROOT, YEARS
 from model_forecast import METRICS, forecast, read
 
 
+def verify_sites(datasets):
+    from site_fields import FLAGS, USE_FLAGS, site_fields
+
+    cleanup = read("cleanup")
+    waste = read("hazard")
+    by_id = {r["id"]: r for r in cleanup}
+    public_keys = {r["id"].zfill(8) for r in cleanup} | {r["id"] for r in waste}
+    assert len(public_keys) == len(cleanup) + len(waste)
+    assert all(re.fullmatch(r"[0-9]{7,8}", r["id"]) for r in cleanup)
+    assert all(re.fullmatch(r"[A-Z0-9]{12}", r["id"]) for r in waste)
+    assert all("confirmed" not in r and "media" not in r for r in waste)
+    for r in cleanup:
+        for key in ["uses", "media", "confirmed", "potential"]:
+            values = r[key]
+            assert isinstance(values, list) and len(values) == len(set(values))
+            assert all(isinstance(s, str) and s.strip() == s and s for s in values)
+            assert not (set(values) & (FLAGS | USE_FLAGS))
+        assert r["restricted"] in (True, False, None)
+    for kind, sites in [("cleanup", cleanup), ("hazard", waste)]:
+        meta = next(s for s in datasets if s["file"] == kind + ".json")
+        assert len(sites) == meta["records"]
+    ds = next(s for s in datasets if s["file"] == "cleanup.json")
+    assert sum(s["status"] == "Active" for s in cleanup) == ds["activeMapped"]
+    if "--raw" in sys.argv:
+        # Read exactly the pages referenced by this export, even after an older refresh.
+        seen = set()
+        excluded = 0
+        for request in ds["requests"]:
+            q = parse_qs(urlsplit(request["url"]).query)
+            if "resultOffset" not in q:
+                continue
+            path = RAW / ("cleanup-v2-" + q["resultOffset"][0] + ".json")
+            body = path.read_bytes()
+            assert hashlib.sha256(body).hexdigest() == request["sha256"]
+            for feature in json.loads(body)["features"]:
+                props = feature["properties"]
+                key = props["envirostor_id"]
+                if key not in by_id:
+                    excluded += 1
+                    coords = (feature.get("geometry") or {}).get("coordinates")
+                    assert not coords or not (
+                        -123.8 < coords[0] < -121 and 36.75 < coords[1] < 39.1
+                    )
+                    continue
+                assert key not in seen
+                seen.add(key)
+                record = by_id[key]
+                assert record["pos"] == feature["geometry"]["coordinates"][:2]
+                assert record["status"] == props["status"]
+                for field, value in site_fields(props).items():
+                    assert record[field] == value
+        assert seen == by_id.keys() and excluded == ds["excluded"]
+    print("Verified site exports and unique share IDs:", len(public_keys))
+
+
 def validate():
     manifest = read("data_manifest")
     datasets = manifest["datasets"]
     assert len(datasets) == 12
+    verify_sites(datasets)
     assert {p.name for p in OUT.glob("*.json")} == {d["file"] for d in datasets} | {
         "data_manifest.json",
         "atlas.json",
@@ -120,7 +177,9 @@ def audit():
                 assert (
                     p.name != ".env" and "raw" not in p.parts and p.name != ".DS_Store"
                 )
-                if name in ("web/dist", "web/public") and re.search(r" [0-9]+\.", p.name):
+                if name in ("web/dist", "web/public") and re.search(
+                    r" [0-9]+\.", p.name
+                ):
                     raise RuntimeError("Unexpected numbered copy in publication files")
                 if not clean(p.read_bytes()):
                     raise RuntimeError("Possible credential in publication paths")

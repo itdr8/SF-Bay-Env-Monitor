@@ -1,7 +1,8 @@
 import { createRoot } from 'react-dom/client'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import {
   ArrowLeftRight,
+  FolderOpen,
   BookOpen,
   ChevronDown,
   ChevronUp,
@@ -32,6 +33,7 @@ import {
   years,
   zero,
   type Data,
+  type Site,
   type Lever,
   type Pin,
   type Pos,
@@ -43,6 +45,8 @@ import MapView, { type Camera, type Lens } from './Map'
 import Finder from './Search'
 import { Compare, Overview, Passport, Simulator, Sources, Stories, stories, type Settings } from './Panels'
 import './style.css'
+import { SiteFiles, FileLegend } from './SiteFiles'
+import { defaults, filterSites, indexSites, siteById, siteId, type Criteria } from './siteData'
 
 function safeDate(y: number, date: string) {
   const year = Math.min(2025, y)
@@ -50,6 +54,7 @@ function safeDate(y: number, date: string) {
 }
 const nav = [
   ['Explore', Compass],
+  ['Files', FolderOpen],
   ['Compare', ArrowLeftRight],
   ['Simulator', SlidersHorizontal],
   ['Stories', BookOpen],
@@ -208,6 +213,70 @@ function App({ d }: { d: Data }) {
   const [mini, expand] = useState(false)
   const [mobileTab, tab] = useState(false)
   const [hint, hints] = useState(true)
+  const [query, filter] = useState<Criteria>(defaults)
+  const [selected, focusFile] = useState<Site>()
+  const inFiles = mode === 'Files'
+  const fileRows = useMemo(() => (inFiles ? indexSites(d.sites, pin) : []), [d, pin, inFiles])
+  const results = useMemo(() => filterSites(fileRows, query), [fileRows, query])
+  function browse(center?: Pin, area = 'bay', site?: Site) {
+    navigate('Files')
+    setK('pct')
+    setPin(center)
+    setC(center?.c ?? area)
+    filter({ ...defaults, area: center ? 'bay' : area })
+    focusFile(site)
+    fly(
+      site
+        ? { pos: site.pos, zoom: 14, files: true }
+        : center
+          ? { pos: center.pos, km: 5, files: true }
+          : { c: area, files: true },
+    )
+    hints(false)
+  }
+  function openFile(s: Site) {
+    if (!inFiles) {
+      browse(undefined, 'bay', s)
+      return
+    }
+    foldUp(false)
+    focusFile(s)
+    fly({ pos: s.pos, zoom: 14, files: true })
+  }
+  function fileOverview() {
+    focusFile(undefined)
+    fly(pin ? { pos: pin.pos, km: query.radius, files: true } : { c: query.area, files: true })
+  }
+  function patchFiles(patch: Partial<Criteria>) {
+    filter((prev) => ({ ...prev, ...patch }))
+    focusFile(undefined)
+    if (pin && patch.radius && !selected) fly({ pos: pin.pos, km: patch.radius, files: true })
+    else if (patch.area && (!pin || selected)) {
+      setC(patch.area)
+      fly({ c: patch.area, files: true })
+    }
+  }
+  function leaveFiles() {
+    navigate('Explore')
+    fly(pin ? { pos: pin.pos, zoom: 11.7 } : { c })
+  }
+  function clearLocation() {
+    setPin(undefined)
+    setC('bay')
+    filter((q) => ({ ...q, area: 'bay' }))
+    fly({ c: 'bay', files: true })
+  }
+  function navTo(m: Mode) {
+    if (m === 'Files') {
+      if (inFiles) {
+        fileOverview()
+        foldUp(false)
+      } else browse(pin, c)
+      return
+    }
+    if (inFiles) leaveFiles()
+    navigate(m)
+  }
   useEffect(() => {
     document.querySelector('.drawer')?.scrollTo(0, 0)
   }, [mode, pin, mobileTab])
@@ -240,7 +309,7 @@ function App({ d }: { d: Data }) {
     hints(true)
     expand(false)
   }
-  function place(pos: Pos, name?: string, source?: string, detail?: string) {
+  function place(pos: Pos, name?: string, source?: string, detail?: string, near = inFiles) {
     const code = county(d, pos)
     if (!code) {
       tell('Choose a point inside the nine Bay Area counties.')
@@ -250,6 +319,10 @@ function App({ d }: { d: Data }) {
     const label = name || d.atlas.regions[code].name + ' County pin'
     const item = { name: label, pos: clean, c: code, source, detail }
     tell('')
+    if (near) {
+      browse(item)
+      return
+    }
     setC(code)
     setPin(item)
     fly({ pos: clean, zoom: 11.7 })
@@ -271,6 +344,16 @@ function App({ d }: { d: Data }) {
   }
   useEffect(() => {
     function restore(query: URLSearchParams) {
+      if (query.has('sites')) {
+        browse()
+        return
+      }
+      if (query.has('site')) {
+        const s = siteById(d.sites, query.get('site')!)
+        if (s) browse(undefined, 'bay', s)
+        else tell('Site record unavailable in this snapshot.')
+        return
+      }
       if (!query.get('lat') || !query.get('lng')) return
       const pos: Pos = [Number(query.get('lng')), Number(query.get('lat'))]
       if (pos.every(Number.isFinite))
@@ -306,7 +389,10 @@ function App({ d }: { d: Data }) {
     const handle = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       if (lensOpen) edit(false)
-      else if (mode !== 'Explore') navigate('Explore')
+      else if (inFiles) {
+        if (selected) fileOverview()
+        else leaveFiles()
+      } else if (mode !== 'Explore') navigate('Explore')
       else if (pin) home()
     }
     window.addEventListener('keydown', handle)
@@ -329,6 +415,7 @@ function App({ d }: { d: Data }) {
     compare = () => navigate('Compare')
   const passport = pin && (
     <Passport
+      nearby={() => browse(pin)}
       pin={pin}
       key={pin.pos.join()}
       s={settings}
@@ -342,8 +429,9 @@ function App({ d }: { d: Data }) {
     metric(groups[p][0])
     edit(false)
     foldUp(false)
-    if (mode === 'Stories' || mode === 'Sources' || mode === 'Compare') navigate('Explore')
-    if (pin && mode === 'Explore') {
+    if (mode === 'Stories' || mode === 'Sources' || mode === 'Compare' || inFiles) navigate('Explore')
+    if (inFiles) fly({ c })
+    if (pin && (mode === 'Explore' || inFiles)) {
       setPin(undefined)
       history.replaceState(null, '', location.pathname)
     }
@@ -377,14 +465,14 @@ function App({ d }: { d: Data }) {
         </button>
         <nav>
           {nav.map(([name, Icon]) => (
-            <button key={name} aria-pressed={mode === name} onClick={() => navigate(name)}>
+            <button key={name} aria-pressed={mode === name} onClick={() => navTo(name)}>
               <Icon />
-              {name}
+              {name === 'Files' ? 'Site files' : name}
             </button>
           ))}
         </nav>
         <div className="utilities">
-          <button aria-label="Methodology and sources" onClick={() => navigate('Sources')}>
+          <button aria-label="Methodology and sources" onClick={() => navTo('Sources')}>
             <LibraryBig />
             <span>Sources</span>
           </button>
@@ -399,8 +487,20 @@ function App({ d }: { d: Data }) {
         </div>
       </header>
       <main>
-        <MapView {...settings} cam={cam} pin={pin} lens={lens} dark={dark} onPin={place} home={home} />
-        <Finder d={d} go={(p) => place(p.pos, p.name)} />
+        <MapView
+          {...settings}
+          cam={cam}
+          pin={pin}
+          lens={lens}
+          dark={dark}
+          onPin={place}
+          home={home}
+          onSite={openFile}
+          entries={inFiles ? results.hits : undefined}
+          selected={inFiles ? selected : undefined}
+          radius={inFiles && pin ? query.radius : undefined}
+        />
+        <Finder d={d} openSite={(s) => browse(undefined, 'bay', s)} go={(p) => place(p.pos, p.name)} />
         <div className="layer-wrap">
           <div className="layers paper">
             {layers.map(([name, Icon]) => (
@@ -517,8 +617,24 @@ function App({ d }: { d: Data }) {
           </button>
           {fold ? (
             <button className="fold-name" onClick={() => foldUp(false)}>
-              {pin?.name ?? (mode === 'Explore' ? d.atlas.regions[c].name : mode)}
+              {inFiles
+                ? (selected?.name ?? 'Site files')
+                : (pin?.name ?? (mode === 'Explore' ? d.atlas.regions[c].name : mode))}
             </button>
+          ) : inFiles ? (
+            <SiteFiles
+              d={d}
+              q={query}
+              results={results}
+              pin={pin}
+              selected={selected}
+              close={leaveFiles}
+              open={openFile}
+              back={fileOverview}
+              clearLocation={clearLocation}
+              update={patchFiles}
+              passport={(s) => place(s.pos, s.name, 'DTSC', siteId(s) + ' · ' + s.status, false)}
+            />
           ) : mode === 'Simulator' ? (
             <>
               {pin && (
@@ -538,12 +654,13 @@ function App({ d }: { d: Data }) {
           ) : mode === 'Stories' ? (
             <Stories index={story} choose={showStory} close={close} />
           ) : (
-            (passport ?? <Overview s={settings} simulate={simulate} />)
+            (passport ?? <Overview s={settings} simulate={simulate} files={() => browse(undefined, c)} />)
           )}
         </aside>
         {mode === 'Simulator' && pin && (
           <aside className="second paper">
             <Passport
+              nearby={() => browse(pin)}
               pin={pin}
               s={settings}
               compact
@@ -555,7 +672,11 @@ function App({ d }: { d: Data }) {
             />
           </aside>
         )}
-        {!(mode === 'Simulator' && pin) && <Legend d={d} k={k} pillar={pillar} y={y} />}
+        {inFiles ? (
+          <FileLegend count={results.hits.length} />
+        ) : (
+          !(mode === 'Simulator' && pin) && <Legend d={d} k={k} pillar={pillar} y={y} />
+        )}
         {mode === 'Explore' && hint && !pin && (
           <button
             className="hint paper"
@@ -573,16 +694,18 @@ function App({ d }: { d: Data }) {
             {message}
           </button>
         )}
-        <Timeline
-          snapshot={pillar === 'Land' && (k !== 'active' || y <= 2026)}
-          y={y}
-          change={change}
-          playing={playing}
-          toggle={() => {
-            if (!playing && y === 2031) change(2016)
-            play(!playing)
-          }}
-        />
+        {!inFiles && (
+          <Timeline
+            snapshot={pillar === 'Land' && (k !== 'active' || y <= 2026)}
+            y={y}
+            change={change}
+            playing={playing}
+            toggle={() => {
+              if (!playing && y === 2031) change(2016)
+              play(!playing)
+            }}
+          />
+        )}
         <div className="attribution">
           <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">
             OpenFreeMap
@@ -619,8 +742,8 @@ root.render(
 function takeSpot() {
   const legacy = new URLSearchParams(location.search)
   const hash = new URLSearchParams(location.hash.slice(1))
-  const query = hash.has('lat') ? hash : legacy
-  if (query.has('lat') || query.has('lng') || legacy.has('q'))
+  const query = hash.has('lat') || hash.has('site') || hash.has('sites') ? hash : legacy
+  if (query.has('site') || query.has('sites') || query.has('lat') || query.has('lng') || legacy.has('q'))
     history.replaceState(null, '', location.pathname)
   return query
 }

@@ -6,6 +6,18 @@ See how air quality and water measurements changed across the nine San Francisco
 
 ![Air quality across the Bay Area with EPA stations, terrain and timeline](assets/hero-atlas.png)
 
+## New in 2.0 · Site files
+
+[Browse all site files](https://sfbay.fanj.net/#sites) or open [Saving Cleaners in San Jose](https://sfbay.fanj.net/#site=60003267). Search by name, city or agency ID. Select a numbered group to zoom in. Choose a dot for the agency’s status, past use, confirmed and potential concerns, potentially affected media and land use restriction flag.
+
+- Try **Active** and **Dry cleaning** to see 95 mapped cleanup records. Filtering by a chemical defaults to the confirmed list. Switch to Potential or Either to change the source field.
+- Open **Browse nearby sites** in an Eco Passport to explore 500 m, 1 km, 3 km and 5 km. Rings describe search distances only. Locations are approximate and multiple records may share coordinates.
+- **Copy site link** shares a public identifier. Your search text and any nearby pin stay out of that link. **DTSC record** opens the agency export. The separate EnviroStor case page may limit automated access.
+
+![Site file for Saving Cleaners with the map, DTSC status, potential medium and confirmed concerns](assets/site-files.png)
+
+[How site evidence is interpreted](METHODOLOGY.md#site-files) · [Document access and v2.1 feasibility check](SITE_FILES_RESEARCH.md)
+
 ## Explore
 
 - Search a public place, city, neighborhood or ZIP, pick a landmark, or drop a pin. The [Embarcadero Eco Passport](https://sfbay.fanj.net/#lat=37.7955&lng=-122.3935) pairs nearby measurements with a tract lookup and cleanup records.
@@ -24,7 +36,7 @@ Alameda, Contra Costa, Marin, Napa, San Francisco, San Mateo, Santa Clara, Solan
 | --- | ---: | --- |
 | [US EPA AQS](https://aqs.epa.gov/aqsweb/documents/data_api.html) | 167,025 station-pollutant days at 28 sites | PM₂.₅, NO₂ and daily maximum 8-hour ozone. Napa ends in May 2021. NO₂ lacks qualifying annual observations for 2024–25. Only Solano qualifies for 2025 ozone. |
 | [OEHHA CalEnviroScreen 5.0](https://oehha.ca.gov/calenviroscreen/report/calenviroscreen-50) | 1,764 tracts | July 2026 final release. Eight tracts have no overall percentile. |
-| [DTSC EnviroStor](https://services3.arcgis.com/Oy2JTCD10wkoelxS/arcgis/rest/services/Envirostor_Public_Data_Export/FeatureServer) | 2,913 cleanup and 238 hazardous-waste records | Inventory at retrieval. The map highlights active and certified cleanups and waste facilities. |
+| [DTSC EnviroStor](https://services3.arcgis.com/Oy2JTCD10wkoelxS/arcgis/rest/services/Envirostor_Public_Data_Export/FeatureServer) | 2,913 cleanup and 238 hazardous-waste records | The Land layer highlights active and certified cleanups and waste facilities. The directory includes all mapped statuses. |
 | [SWRCB CEDEN](https://publish.data.ca.gov/dataset/surface-water-chemistry-results) | 59,600 results at 1,154 station locations | Discrete temperature and dissolved oxygen samples with varying coverage and QA. |
 | [USGS Bay cruises](https://doi.org/10.5066/F7D21WGF) | 9,165 readings at 37 stations | Oxygen and temperature at one meter depth. |
 | [USGS NWIS](https://waterservices.usgs.gov/) | 69,417 station-parameter days at 27 stations | Local context including specific conductance. Kept separate from the county model. |
@@ -50,7 +62,7 @@ npm run build
 npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
 ```
 
-In a second terminal run `cd web && npm run qa`. The Playwright script uses installed Chrome by default. Set `BROWSER_CHANNEL=chromium` for a Playwright Chromium installation. Vite serves the static atlas. Local QA checks map services, location privacy and consent but skips the production-only Pages Function. Run `node --test infra/search/lookup.test.mjs web/data.test.mjs` from the repo root for offline tests. The only external geocoding test uses a public landmark. Artifacts are stored in ignored `output/playwright/`. Use `ATLAS_URL=https://sfbay.fanj.net npm run qa` to verify production. To recreate the screenshots and social card, run `node showcase.mjs` against the preview, then rebuild.
+In a second terminal run `cd web && npm run qa`. The Playwright script uses installed Chrome by default. Set `BROWSER_CHANNEL=chromium` for a Playwright Chromium installation. Vite serves the static atlas. Local QA checks map services, location privacy and consent but skips the production-only Pages Function. Run `node --test infra/search/lookup.test.mjs web/data.test.mjs` from the repo root for offline tests. The only external geocoding test uses a public landmark. The checks include six viewport widths, groups on the map, site links, evidence filters, co-located records and all four search radii. Artifacts are stored in ignored `output/playwright/`. Use `ATLAS_URL=https://sfbay.fanj.net npm run qa` to verify production. To recreate the screenshots and social card, run `node showcase.mjs` against the preview, then rebuild.
 
 ## Reproduce the extract
 
@@ -73,7 +85,7 @@ React, TypeScript, Vite, Tailwind, MapLibre GL JS and Turf. All spatial joins us
 
 - County display shapes from [California OES](https://services.arcgis.com/BLN4oKB0N1YSgvY8/arcgis/rest/services/Counties_in_California/FeatureServer/0). Jurisdictions, place points and ZIP tabulation areas from [US Census TIGERweb](https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb).
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [OpenFreeMap](https://openfreemap.org/) and [OpenMapTiles](https://openmaptiles.org/). Relief from [AWS Terrain Tiles and upstream providers](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). Imagery courtesy NASA EOSDIS GIBS. Inter, Newsreader and IBM Plex Mono are self-hosted through Fontsource.
-- Local suggestions include 524 Census places and ZCTA points. Typing, choosing a local match and dropping a pin do not send text to a geocoder. Map providers receive tile requests for the visible area. Use a pin for private locations.
+- Local suggestions include 524 Census places and ZCTA points plus site names and IDs. Typing, choosing a local match and dropping a pin do not send text to a geocoder. Map providers receive tile requests for the visible area. Use a pin for private locations.
 - Confirming an online search sends a public-place query via same-origin POST to Cloudflare Pages, then to [OpenStreetMap Nominatim](https://operations.osmfoundation.org/policies/nominatim/). The application does not log queries. It constructs a new upstream request without forwarding browser headers. Provider retention policies still apply.
 - A single Durable Object for both production hostnames spaces upstream starts by at least 1.5 seconds, allows one in flight and respects provider cooldowns. Only the next permitted timestamp is persisted. Up to 256 results are reused in memory for ten minutes, purged on the next request after expiry or on eviction. Traffic above budget receives a retry notice. Switch providers in `infra/search/lookup.mjs` before increasing usage. There is no browser fallback to the public service.
 - Selecting a spot leaves the URL alone. Explicit sharing offers two or six decimal places in the fragment, without a name. Recipients can read those coordinates. Legacy query links are cleaned on load but the initial request still contains the old query. No analytics, account or location permission is required.
