@@ -1,6 +1,7 @@
 """Audit the committed extracts, model invariants and publishable files without logging secrets."""
 
 import hashlib
+import re
 import sys
 from datetime import datetime
 from urllib.parse import parse_qs, urlsplit
@@ -119,6 +120,8 @@ def audit():
                 assert (
                     p.name != ".env" and "raw" not in p.parts and p.name != ".DS_Store"
                 )
+                if name in ("web/dist", "web/public") and re.search(r" [0-9]+\.", p.name):
+                    raise RuntimeError("Unexpected numbered copy in publication files")
                 if not clean(p.read_bytes()):
                     raise RuntimeError("Possible credential in publication paths")
     print("Publication paths clean.", len(CFG), "local credential fields checked.")

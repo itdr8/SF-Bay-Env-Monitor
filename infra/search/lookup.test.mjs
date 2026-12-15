@@ -18,6 +18,7 @@ test('one provider budget across users, bursts, restarts, cache hits and expiry'
     calls++
     assert.equal(new URL(url).hostname, 'nominatim.openstreetmap.org')
     assert.equal(options.headers.Cookie, undefined)
+    assert.equal(options.redirect, 'manual')
     return Response.json([])
   }
   const make = () => lookup(slot, upstream, () => time)

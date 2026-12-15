@@ -1,5 +1,5 @@
 // One shared budget per upstream provider. Keep only its next permitted time on disk.
-export function lookup(slot, upstream = fetch, clock = Date.now) {
+export function lookup(slot, upstream = (url, options) => fetch(url, options), clock = Date.now) {
   const cache = new Map()
   let busy = false
   return async (text) => {
@@ -29,7 +29,7 @@ export function lookup(slot, upstream = fetch, clock = Date.now) {
           'Accept-Language': 'en',
           Accept: 'application/json',
         },
-        redirect: 'error',
+        redirect: 'manual',
         signal: AbortSignal.timeout(8500),
         cache: 'no-store',
       })
