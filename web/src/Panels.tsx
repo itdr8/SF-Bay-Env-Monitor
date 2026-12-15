@@ -1,4 +1,4 @@
-import { useState, useMemo, type ReactNode } from 'react'
+import { useState, useMemo, useRef, useEffect, type ReactNode } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -21,6 +21,9 @@ import {
   X,
 } from 'lucide-react'
 import {
+  matchedChange,
+  modelSupport,
+  stationReading,
   display,
   fmt,
   get,
@@ -101,15 +104,12 @@ function MetricMenu({ k, pillar, metric }: Pick<Settings, 'k' | 'pillar' | 'metr
 function coverage({ d, c, k, y }: Settings) {
   const r = d.atlas.regions[c]
   if (y > 2025) {
-    const base = Object.keys(r.observed)
-      .map(Number)
-      .filter((n) => r.observed[n][k] != null && (c !== 'bay' || r.observed[n][k + 'Counties'] >= 3))
-    return base.length >= 6
-      ? 'Scenario · ' + base.length + ' annual values through ' + Math.max(...base)
-      : 'Too few years to project'
+    return (r.forecast[k]?.[y] ? 'Scenario · ' : 'Too few years · ') + modelSupport(d, c, k)
   }
   const row = r.observed[y]
-  if (row[k] == null) return 'No qualifying station data in ' + y
+  if (row[k] == null) return 'No qualifying annual data · ' + y
+  if (c === 'bay' && row[k + 'Counties'] < 3)
+    return 'Regional value withheld · ' + row[k + 'Counties'] + ' of 9 counties · ' + y
   return (
     row[k + 'N'] +
     ' station' +
@@ -121,10 +121,9 @@ function coverage({ d, c, k, y }: Settings) {
 }
 export function Overview({ s, simulate }: { s: Settings; simulate: () => void }) {
   const { d, c, k, l, pillar, y, change, metric } = s
-  const value = get(d, c, y, k, l),
-    base = get(d, c, 2016, k)
+  const value = get(d, c, y, k, l)
   const land = pillar === 'Land'
-  const diff = base ? ((value! - base) / base) * 100 : NaN
+  const changePair = useMemo(() => matchedChange(d, c, y, k), [d, c, y, k])
   const side: Metric[] =
     pillar === 'Air'
       ? ['peak', 'high', 'pm', 'ozone', 'no2']
@@ -145,9 +144,13 @@ export function Overview({ s, simulate }: { s: Settings; simulate: () => void })
         <MetricMenu {...s} />
         <div className="reading">
           <strong data-testid="reading">{display(k, value)}</strong> <span>{info[k][1]}</span>
-          {!land && Number.isFinite(diff) && (
-            <small>
-              {diff > 0 ? '↑' : '↓'} {fmt(Math.abs(diff), 0)}% vs 2016
+          {changePair && (
+            <small
+              data-testid="matched"
+              title={fmt(changePair.base, 2) + ' → ' + fmt(changePair.now, 2) + ' ' + info[k][1]}
+            >
+              {changePair.pct === 0 ? '≈' : changePair.pct > 0 ? '↑' : '↓'} {Math.abs(changePair.pct)}% vs
+              2016
             </small>
           )}
         </div>
@@ -158,6 +161,16 @@ export function Overview({ s, simulate }: { s: Settings; simulate: () => void })
               : '2026 snapshot · held across years'
             : coverage(s)}
         </div>
+        {changePair && (
+          <div className="basis">
+            Trend · {changePair.count} matched station{changePair.count === 1 ? '' : 's'}
+            {c === 'bay' ? ' in ' + changePair.counties + ' counties' : ''} · {fmt(changePair.base)} →{' '}
+            {fmt(changePair.now)}
+          </div>
+        )}
+        {!land && c === 'bay' && y <= 2025 && y > 2016 && value != null && !changePair && (
+          <div className="basis">Insufficient matches with 2016</div>
+        )}
         {land ? (
           <div className="land-note">
             <b>{fmt(sites.tracts, 0)} census tracts</b>
@@ -225,9 +238,12 @@ export function PanelTitle({
     </div>
   )
 }
-function localLink(pin: Pin) {
-  const params = new URLSearchParams({ lat: String(pin.pos[1]), lng: String(pin.pos[0]), q: pin.name })
-  return 'https://sfbay.fanj.net/?' + params
+function localLink(pin: Pin, digits: number) {
+  const params = new URLSearchParams({
+    lat: String(+pin.pos[1].toFixed(digits)),
+    lng: String(+pin.pos[0].toFixed(digits)),
+  })
+  return 'https://sfbay.fanj.net/#' + params
 }
 export function Passport({
   pin,
@@ -256,13 +272,23 @@ export function Passport({
     .sort((a, b) => a - b)
   const delta =
     a.pm - (median[Math.floor((median.length - 1) / 2)] + median[Math.floor(median.length / 2)]) / 2
-  async function share() {
+  const [choosing, choose] = useState(false)
+  const [fallback, offer] = useState('')
+  const choice = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (choosing) choice.current?.scrollIntoView({ block: 'nearest' })
+  }, [choosing])
+  async function share(digits: number) {
+    const link = localLink(pin, digits)
+    choose(false)
+    offer('')
     try {
-      await navigator.clipboard.writeText(localLink(pin))
+      await navigator.clipboard.writeText(link)
       mark('Link copied')
       setTimeout(() => mark('Share this spot'), 2200)
     } catch {
-      mark('Copy link below')
+      offer(link)
+      mark('Share this spot')
     }
   }
   return (
@@ -285,7 +311,7 @@ export function Passport({
         </p>
       )}
       <button className="outlook" onClick={simulate}>
-        <span>2031 spot grade</span>
+        <span>2031 scenario grade</span>
         <b data-testid="grade">{grade(d, pin.c, l, tract?.pct)}</b>
         <ChevronRight size={16} />
       </button>
@@ -347,7 +373,14 @@ export function Passport({
         meaning.
       </p>
       <div className="actions">
-        <button className="primary" onClick={share}>
+        <button
+          className="primary"
+          aria-expanded={choosing}
+          onClick={() => {
+            offer('')
+            choose(!choosing)
+          }}
+        >
           {shared === 'Link copied' ? <Check /> : <Copy />}
           {shared}
         </button>
@@ -355,8 +388,24 @@ export function Passport({
           Compare
         </button>
       </div>
-      {shared === 'Copy link below' && (
-        <input readOnly aria-label="Spot link" onFocus={(e) => e.target.select()} value={localLink(pin)} />
+      {choosing && (
+        <div className="permission" ref={choice}>
+          <p>
+            Anyone with the link can see the coordinates. Approximate rounds to 0.01° and may shift the pin
+            across a boundary. Neither option includes a name.
+          </p>
+          <div className="actions">
+            <button className="primary" onClick={() => share(2)}>
+              Copy approximate
+            </button>
+            <button className="secondary" onClick={() => share(6)}>
+              Copy exact
+            </button>
+          </div>
+        </div>
+      )}
+      {fallback && (
+        <input readOnly aria-label="Spot link" onFocus={(e) => e.target.select()} value={fallback} />
       )}
     </div>
   )
@@ -391,7 +440,7 @@ export function Simulator({
   return (
     <div className="inside simulator">
       <PanelTitle title="What if?" close={close}>
-        <div className="eyebrow">2031 simulator</div>
+        <div className="eyebrow">2031 policy scenario</div>
       </PanelTitle>
       <Region {...s} />
       <div className="sim-stats">
@@ -403,7 +452,10 @@ export function Simulator({
         ))}
       </div>
       {test !== 'active' ? (
-        <Chart {...s} y={2031} k={test} change={undefined} />
+        <>
+          <p className="basis">Model inputs · {modelSupport(d, c, test)}</p>
+          <Chart {...s} y={2031} k={test} change={undefined} />
+        </>
       ) : (
         <p className="note">
           Active inventory held from 2026, then reduced linearly with remediation. No new cases assumed.
@@ -479,12 +531,15 @@ export function Compare({ s, pin, close }: { s: Settings; pin?: Pin; close: () =
     if (!spot) return get(d, id, y, k, l)
     if (k === 'pct') return spot.tract?.pct
     if (y > 2025) return get(d, lookup(id)!.c, y, k, l)
-    return (k === 'do' ? spot.water : spot.air).item.years[y]?.[k]
+    return stationReading((k === 'do' ? spot.water : spot.air).item.years[y], k)
   }
   return (
     <div className="inside comparison">
       <PanelTitle title="Side by side" close={close}>
-        <div className="eyebrow">Compare · {y}</div>
+        <div className="eyebrow">
+          Compare · {y}
+          {y > 2025 ? ' scenario' : ''}
+        </div>
       </PanelTitle>
       <div className="selectors">
         {[a, b].map((id, i) => (
@@ -523,7 +578,8 @@ export function Compare({ s, pin, close }: { s: Settings; pin?: Pin; close: () =
         )
       })}
       <p className="note">
-        Bars are relative to the larger value in each pair. Spots use the passport stations and tract, then
+        {y > 2025 && <>Scenario inputs for each county vary. NO₂ ends by 2023 and Napa air by 2021. </>}Bars
+        are relative to the larger value in each pair. Spots use the passport stations and tract, then
         county forecasts from 2026. Dashes indicate missing data.
       </p>
     </div>
@@ -656,10 +712,14 @@ export function Sources({ d, close }: { d: Data; close: () => void }) {
       </p>
       <h3>From measurements to scenarios</h3>
       <p>
-        The region weights reporting counties equally. Models need at least six annual values, with at least
-        three reporting counties per regional year. The Theil–Sen slope is the median pairwise slope. The
-        median fitted level at the last qualifying year is extended by damping the slope by 0.72 each year,
-        including any gap to 2026.
+        Observed levels use the reporting network each year. Regional values require three counties. The
+        percentage badge uses only stations qualifying in both years, with at least six matched counties for
+        a regional change. Each year is re-aggregated with the same counties and station set. A zero
+        baseline has no percentage change. Hollow air markers show short records excluded from annual
+        comparisons. The region weights reporting counties equally. Models need at least six annual values,
+        with at least three reporting counties per regional year. The Theil–Sen slope is the median pairwise
+        slope. The median fitted level at the last qualifying year is extended by damping the slope by 0.72
+        each year, including any gap to 2026.
       </p>
       <p>
         For episodic peaks and high days, a 75% weight on the historical mean and 25% on the trend keeps
@@ -690,6 +750,13 @@ export function Sources({ d, close }: { d: Data; close: () => void }) {
         35 points for PM and 20 for NO₂. Fractional oxygen gains add 25 times the gain, and fractional
         active-site reductions add 20 times the reduction. Scores are bounded to 0–100. A starts at 85, B at
         70 and C at 55. No individual health or safety inference is intended.
+      </p>
+      <h3>Search &amp; privacy</h3>
+      <p>
+        Local suggestions and pin selection run in your browser. Map and imagery providers receive requests
+        for the area in view. Only confirmed online searches pass through Cloudflare to OpenStreetMap
+        Nominatim. Public places only. Search results can be reused in memory for ten minutes. Shared
+        coordinates are visible to anyone with the link.
       </p>
       <h3>Source register</h3>
       {d.sources.map((source) => (

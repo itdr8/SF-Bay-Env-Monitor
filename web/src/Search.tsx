@@ -2,10 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Search, MapPin, X, LoaderCircle } from 'lucide-react'
 import { county, landmarks, type Data, type Place, type Pos } from './data'
 
-const cache = new Map<string, Place[]>()
-let last = 0
 const normalized = (q: string) => q.trim().replace(/\s+/g, ' ').toLowerCase()
 export default function Finder({ d, go }: { d: Data; go: (p: Place) => void }) {
+  const [confirm, prompt] = useState(false)
   const [text, type] = useState('')
   const [open, show] = useState(false)
   const [results, set] = useState<Place[]>()
@@ -17,7 +16,7 @@ export default function Finder({ d, go }: { d: Data; go: (p: Place) => void }) {
   const entries = [...landmarks, ...d.places]
   useEffect(() => {
     const f = (e: PointerEvent) => {
-      if (!wrap.current?.contains(e.target as Node)) show(false)
+      if (!wrap.current?.contains(e.target as Node)) dismiss()
     }
     document.addEventListener('pointerdown', f)
     return () => {
@@ -29,7 +28,13 @@ export default function Finder({ d, go }: { d: Data; go: (p: Place) => void }) {
     const id = setTimeout(() => update(normalized(text)), 180)
     return () => clearTimeout(id)
   }, [text])
+  function dismiss() {
+    clear()
+    type('')
+    show(false)
+  }
   function clear() {
+    prompt(false)
     controller.current?.abort()
     set(undefined)
     warn('')
@@ -42,7 +47,7 @@ export default function Finder({ d, go }: { d: Data; go: (p: Place) => void }) {
     go(p)
     ;(document.activeElement as HTMLElement)?.blur()
   }
-  async function submit() {
+  async function submit(consent = false) {
     const q = normalized(text)
     if (!q || busy) return
     show(true)
@@ -51,34 +56,30 @@ export default function Finder({ d, go }: { d: Data; go: (p: Place) => void }) {
       select(local)
       return
     }
-    if (cache.has(q)) {
-      const a = cache.get(q)!
-      if (a.length === 1) select(a[0])
-      else set(a)
+    if (!consent) {
+      prompt(true)
       return
     }
-    if (Date.now() - last < 1250) {
-      warn('Please wait a moment between searches.')
-      return
-    }
-    last = Date.now()
+    prompt(false)
     warn('')
     wait(true)
     const req = new AbortController()
     controller.current = req
     try {
-      const params = new URLSearchParams({
-        format: 'jsonv2',
-        q: text.trim(),
-        countrycodes: 'us',
-        bounded: '1',
-        viewbox: '-123.57,38.9,-121.10,36.8',
-        limit: '8',
+      const response = await fetch('/api/place', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'omit',
+        referrerPolicy: 'origin',
+        cache: 'no-store',
+        body: JSON.stringify({ q: text.trim() }),
+        signal: AbortSignal.any([req.signal, AbortSignal.timeout(12000)]),
       })
-      const response = await fetch(
-        (import.meta.env.VITE_GEOCODER_URL || 'https://nominatim.openstreetmap.org/search') + '?' + params,
-        { signal: AbortSignal.any([req.signal, AbortSignal.timeout(12000)]) },
-      )
+      if (response.status === 429) {
+        if (!req.signal.aborted)
+          warn('Search is busy. Try again in ' + (response.headers.get('Retry-After') || '2') + ' seconds.')
+        return
+      }
       if (!response.ok) throw Error('unavailable')
       const places: Place[] = []
       for (const row of await response.json()) {
@@ -88,7 +89,6 @@ export default function Finder({ d, go }: { d: Data; go: (p: Place) => void }) {
           places.push({ name: row.display_name.split(', ').slice(0, 3).join(', '), pos, c })
       }
       if (req.signal.aborted) return
-      cache.set(q, places)
       if (places.length === 1) select(places[0])
       else set(places)
     } catch {
@@ -115,14 +115,16 @@ export default function Finder({ d, go }: { d: Data; go: (p: Place) => void }) {
         <Search size={19} />
         <input
           aria-label="Search the Bay Area"
-          placeholder="Search address, city or ZIP"
+          placeholder="Search a place, city or ZIP"
+          spellCheck={false}
+          autoCorrect="off"
           value={text}
           autoComplete="off"
           maxLength={180}
           onFocus={() => show(true)}
           onClick={() => show(true)}
           onKeyDown={(e) => {
-            if (e.key === 'Escape') show(false)
+            if (e.key === 'Escape') dismiss()
           }}
           onChange={(e) => {
             type(e.target.value)
@@ -148,8 +150,19 @@ export default function Finder({ d, go }: { d: Data; go: (p: Place) => void }) {
       </form>
       {open && (
         <div className="suggestions paper">
+          {confirm && (
+            <div className="permission" role="group" aria-label="Online search">
+              <p>
+                Search a public place? Cloudflare forwards your search to OpenStreetMap Nominatim. Do not
+                enter a home address or private information. For private locations, drop a pin.
+              </p>
+              <button className="result accent" onClick={() => void submit(true)}>
+                Search online
+              </button>
+            </div>
+          )}
           {error && <p role="alert">{error}</p>}
-          {!text ? (
+          {confirm ? null : !text ? (
             <>
               <div className="eyebrow">Try a landmark</div>
               <div className="chips">
@@ -170,16 +183,15 @@ export default function Finder({ d, go }: { d: Data; go: (p: Place) => void }) {
               ))}
               {results?.length === 0 && <p>No match inside the nine counties. Add a city or ZIP.</p>}
               {!results && (
-                <button className="result accent" onClick={submit}>
+                <button className="result accent" onClick={() => void submit()}>
                   <Search size={15} />
-                  {busy ? 'Searching…' : 'Search full address or neighborhood'}
+                  {busy ? 'Searching…' : 'Search a public address or neighborhood'}
                 </button>
               )}
             </>
           )}
           <div className="note">
-            Drop a pin anywhere in the nine counties. Submitted address searches go to OpenStreetMap
-            Nominatim.
+            City, ZIP and landmark suggestions stay in this tab. Online searches require confirmation.
           </div>
         </div>
       )}

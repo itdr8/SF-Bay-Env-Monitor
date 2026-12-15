@@ -8,7 +8,8 @@ See how air quality and water measurements changed across the nine San Francisco
 
 ## Explore
 
-- Search an address, city, neighborhood or ZIP, pick a landmark, or drop a pin. The [Embarcadero Eco Passport](https://sfbay.fanj.net/?lat=37.7955&lng=-122.3935&q=Embarcadero) pairs nearby measurements with a tract lookup and cleanup records.
+- Search a public place, city, neighborhood or ZIP, pick a landmark, or drop a pin. The [Embarcadero Eco Passport](https://sfbay.fanj.net/#lat=37.7955&lng=-122.3935) pairs nearby measurements with a tract lookup and cleanup records.
+- The 2025 PM₂.₅ level uses 16 monitors. The 15% drop since 2016 compares the same 14 monitors across eight counties. [See coverage rules and limitations](METHODOLOGY.md).
 - Scrub the timeline or try four narrated map views. Compare two counties or put a spot beside the regional average.
 - Adjust mobility, wildfire resilience and remediation assumptions. Solid lines show measurements, dashed lines show conditional projections, and shading shows 80% and 95% prediction ranges.
 - View dated NASA Terra imagery in true color, daytime surface temperature or aerosol optical depth. Imagery stays historical when the timeline moves past 2025.
@@ -49,7 +50,7 @@ npm run build
 npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
 ```
 
-In a second terminal run `cd web && npm run qa`. The Playwright script uses installed Chrome by default. Set `BROWSER_CHANNEL=chromium` for a Playwright Chromium installation. It checks external services as well as local files. The only external geocoding test uses a public landmark. Artifacts are stored in ignored `output/playwright/`. Use `ATLAS_URL=https://sfbay.fanj.net npm run qa` to verify production. To recreate the screenshots and social card, run `node showcase.mjs` against the preview, then rebuild.
+In a second terminal run `cd web && npm run qa`. The Playwright script uses installed Chrome by default. Set `BROWSER_CHANNEL=chromium` for a Playwright Chromium installation. Vite serves the static atlas. Local QA checks map services, location privacy and consent but skips the production-only Pages Function. Run `node --test infra/search/lookup.test.mjs web/data.test.mjs` from the repo root for offline tests. The only external geocoding test uses a public landmark. Artifacts are stored in ignored `output/playwright/`. Use `ATLAS_URL=https://sfbay.fanj.net npm run qa` to verify production. To recreate the screenshots and social card, run `node showcase.mjs` against the preview, then rebuild.
 
 ## Reproduce the extract
 
@@ -64,7 +65,7 @@ python3 -m venv .venv
 .venv/bin/python scripts/verify.py --raw
 ```
 
-The rebuild caches raw responses in ignored `data/raw/`. Preserve the cache for reproducibility. Move it aside before requesting a fresh agency snapshot. Upstream corrections can change results. Review differences, source versions, coverage notes and story numbers before publishing a refresh. For an offline check of committed extracts, run `.venv/bin/python scripts/verify.py` without `--raw`. To regenerate only projections use `.venv/bin/python scripts/model_forecast.py`.
+The rebuild writes to ignored `data/raw/` with user-only permissions. EPA echoes the authenticated URL in its response. The downloader strips that field before caching and hashes the redacted bytes. Owners of older caches should run `.venv/bin/python scripts/protect_cache.py` once, regenerate the manifest with `.venv/bin/python scripts/manifest.py` and run the raw verification. Keep `.env` private with mode 0600. Preserve the cache for reproducibility. Move it aside before requesting a fresh agency snapshot. Upstream corrections can change results. Review differences, source versions, coverage notes and story numbers before publishing a refresh. For an offline check of committed extracts, run `.venv/bin/python scripts/verify.py` without `--raw`. To regenerate only projections use `.venv/bin/python scripts/model_forecast.py`.
 
 ## Technology and attribution
 
@@ -72,8 +73,14 @@ React, TypeScript, Vite, Tailwind, MapLibre GL JS and Turf. All spatial joins us
 
 - County display shapes from [California OES](https://services.arcgis.com/BLN4oKB0N1YSgvY8/arcgis/rest/services/Counties_in_California/FeatureServer/0). Jurisdictions, place points and ZIP tabulation areas from [US Census TIGERweb](https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb).
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [OpenFreeMap](https://openfreemap.org/) and [OpenMapTiles](https://openmaptiles.org/). Relief from [AWS Terrain Tiles and upstream providers](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). Imagery courtesy NASA EOSDIS GIBS. Inter, Newsreader and IBM Plex Mono are self-hosted through Fontsource.
-- Local search includes 524 Census places and ZCTA points. Additional searches use [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) on explicit submit, with an in-memory result cache and per-tab spacing. Keep public endpoint use light. The provider's one-request-per-second cap applies across the entire site. For higher traffic, configure `VITE_GEOCODER_URL` with a suitable Nominatim-compatible service and add that origin to `web/public/_headers` before building.
-- Shared links contain coordinates and the displayed place name. Avoid sharing a private address. No analytics, account or location permission is required.
+- Local suggestions include 524 Census places and ZCTA points. Typing, choosing a local match and dropping a pin do not send text to a geocoder. Map providers receive tile requests for the visible area. Use a pin for private locations.
+- Confirming an online search sends a public-place query via same-origin POST to Cloudflare Pages, then to [OpenStreetMap Nominatim](https://operations.osmfoundation.org/policies/nominatim/). The application does not log queries. It constructs a new upstream request without forwarding browser headers. Provider retention policies still apply.
+- A single Durable Object for both production hostnames spaces upstream starts by at least 1.5 seconds, allows one in flight and respects provider cooldowns. Only the next permitted timestamp is persisted. Up to 256 results are reused in memory for ten minutes, purged on the next request after expiry or on eviction. Traffic above budget receives a retry notice. Switch providers in `infra/search/lookup.mjs` before increasing usage. There is no browser fallback to the public service.
+- Selecting a spot leaves the URL alone. Explicit sharing offers two or six decimal places in the fragment, without a name. Recipients can read those coordinates. Legacy query links are cleaned on load but the initial request still contains the old query. No analytics, account or location permission is required.
+
+## Repository safeguards
+
+Run `git config --local core.hooksPath .githooks` in a fresh clone to enable the staged-blob check. It blocks restricted paths, common credential signatures and matches to local credential values. Run `python3 scripts/secret_check.py` manually for the same check. Review staged changes yourself too. CI runs without agency credentials and cannot match local secrets. Dependabot proposes updates for review. CI has read-only repository access and does not deploy.
 
 ## Publish
 
@@ -82,7 +89,10 @@ Deploy `web/dist` to the Cloudflare Pages direct-upload project `sf-bay-env-moni
 ```sh
 npm run build --prefix web
 .venv/bin/python scripts/verify.py
-npx wrangler pages deploy web/dist --project-name=sf-bay-env-monitor --branch=main
+# First deploy or updates to the private search worker
+(cd infra/search && npx wrangler deploy)
+# Upload static assets and the /api/place Function with its SEARCH binding
+(cd web && npx wrangler pages deploy dist --project-name=sf-bay-env-monitor --branch=main)
 ```
 
 Verify both hostnames, the [manifest](https://sfbay.fanj.net/data/data_manifest.json) and the [social card](https://sfbay.fanj.net/og-preview.png). Review the actual Git index before any push. Do not publish raw response bodies or credentials.

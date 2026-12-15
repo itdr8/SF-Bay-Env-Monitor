@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
 import requests
-from common import RAW, ROOT, fetch, publish
+from common import RAW, ROOT, fetch, private_write, publish
 
 
 def places():
@@ -71,7 +71,7 @@ def imagery():
     if not path.exists():
         r = requests.get(u + "1.0.0/WMTSCapabilities.xml", timeout=60)
         r.raise_for_status()
-        path.write_bytes(r.content)
+        private_write(path, r.content)
     catalog = ET.fromstring(path.read_bytes())
     meta = dict(
         url=u + "1.0.0/WMTSCapabilities.xml",

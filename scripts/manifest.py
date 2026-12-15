@@ -26,7 +26,7 @@ def main():
     )
     meta = {
         "datasets": data,
-        "auth": "AQS email/key and NASA Bearer credential omitted. Each logged URL includes all data-selection parameters. SHA-256 hashes refer to cached response bodies.",
+        "auth": "AQS email/key and NASA Bearer credential omitted. Each logged URL includes all data-selection parameters. SHA-256 hashes refer to cached bodies after removal of echoed AQS request URLs.",
         "generated": max(m["fetched"] for s in data for m in s["requests"]),
         "mapServices": {
             "OpenFreeMap": "https://tiles.openfreemap.org/planet",

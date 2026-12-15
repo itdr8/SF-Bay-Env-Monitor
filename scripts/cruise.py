@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from statistics import mean
 
 import requests
-from common import RAW, ROOT, YEARS, fetch, publish
+from common import RAW, ROOT, YEARS, fetch, private_write, publish
 
 
 def main():
@@ -27,7 +27,7 @@ def main():
         if not path.exists():
             r = requests.get(u, timeout=30)
             r.raise_for_status()
-            path.write_bytes(r.content)
+            private_write(path, r.content)
         logs.append(
             dict(
                 url=u,

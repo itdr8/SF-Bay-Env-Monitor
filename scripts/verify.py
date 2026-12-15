@@ -1,10 +1,8 @@
 """Audit the committed extracts, model invariants and publishable files without logging secrets."""
 
 import hashlib
-import subprocess
 import sys
 from datetime import datetime
-from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from common import CFG, COUNTIES, OUT, RAW, ROOT, YEARS
@@ -101,37 +99,29 @@ def validate():
 
 
 def audit():
-    def check(data, label):
-        if any(secret.encode() in data for secret in CFG.values() if secret):
-            raise RuntimeError("Credential match refused in " + label)
+    from secret_check import audit_index, clean
 
-    files = (
-        subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT)
-        .decode()
-        .strip(chr(0))
-        .split(chr(0))
-    )
-    for file in files:
-        assert file == ".env.example" or not any(
-            x.startswith(".env")
-            or x in ("raw", ".venv", "node_modules", "dist", ".wrangler")
-            for x in Path(file).parts
-        )
-        check(subprocess.check_output(["git", "show", ":" + file], cwd=ROOT), file)
-    for name in ["web/dist", "web/public", "scripts", "assets"]:
+    audit_index()
+    for name in [
+        "web/dist",
+        "web/public",
+        "web/functions",
+        "infra/search",
+        "scripts",
+        "assets",
+    ]:
         for p in (ROOT / name).rglob("*"):
-            if p.is_file() and "__pycache__" not in p.parts:
+            if p.is_file() and not {
+                "__pycache__",
+                ".wrangler",
+                "node_modules",
+            }.intersection(p.parts):
                 assert (
                     p.name != ".env" and "raw" not in p.parts and p.name != ".DS_Store"
                 )
-                check(p.read_bytes(), str(p.relative_to(ROOT)))
-    print(
-        "Git index and publication paths clean.",
-        len(files),
-        "indexed files.",
-        len(CFG),
-        "local credential fields checked.",
-    )
+                if not clean(p.read_bytes()):
+                    raise RuntimeError("Possible credential in publication paths")
+    print("Publication paths clean.", len(CFG), "local credential fields checked.")
 
 
 if __name__ == "__main__":

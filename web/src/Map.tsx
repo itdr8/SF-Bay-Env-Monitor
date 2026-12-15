@@ -11,6 +11,8 @@ import {
 import { bbox, featureCollection, point } from '@turf/turf'
 import { Compass, LocateFixed, Minus, Plus, X } from 'lucide-react'
 import {
+  measuredDays,
+  stationReading,
   color,
   fmt,
   get,
@@ -310,7 +312,7 @@ function basemap(d: Data, dark: boolean): StyleSpecification {
         paint: {
           'circle-radius': ['+', 4, ['get', 'radius']],
           'circle-color': ['get', 'shade'],
-          'circle-opacity': 0.19,
+          'circle-opacity': ['case', ['==', ['get', 'partial'], true], 0, 0.19],
         },
       },
       {
@@ -321,7 +323,8 @@ function basemap(d: Data, dark: boolean): StyleSpecification {
           'circle-radius': ['get', 'radius'],
           'circle-color': ['get', 'shade'],
           'circle-stroke-width': 1.8,
-          'circle-stroke-color': '#fffef6',
+          'circle-stroke-color': ['case', ['==', ['get', 'partial'], true], '#737d81', '#fffef6'],
+          'circle-opacity': ['case', ['==', ['get', 'partial'], true], 0, 1],
         },
       },
     ],
@@ -499,15 +502,21 @@ export default function MapView(props: Props) {
         const row = s.years[y],
           v = row?.[k]
         if (v == null) continue
-        const n = row[(['peak', 'high'].includes(k) ? 'pm' : k) + 'N']
+        const n = measuredDays(row, k)
+        const accepted = stationReading(row, k)
+        const partial = accepted == null
+        const sample = partial
+          ? 'Partial · ' + n + ' days · excluded'
+          : n + ' days' + (k === 'high' ? ' · annualized' : '')
         points.push(
           point(s.pos, {
             x: s.pos[0],
             y: s.pos[1],
             name: s.name,
+            partial,
             source: s.source,
-            text: `${s.id} · ${y} · ${info[k][0]} ${fmt(v)} ${info[k][1]} · ${n} days`,
-            shade: color(k, v),
+            text: `${s.id} · ${y} · ${info[k][0]} ${fmt(accepted ?? v)} ${info[k][1]} · ${sample}`,
+            shade: color(k, accepted),
             radius: pillar === 'Air' ? 6 : 4.4,
           }),
         )

@@ -2,11 +2,14 @@
 
 import hashlib
 import json
+import os
+import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 
 import requests
+from secret_check import CFG, clean
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data/raw"
@@ -22,19 +25,32 @@ COUNTIES = dict(
     )
 )
 YEARS = range(2016, 2026)
-CFG = {}
-if (ROOT / ".env").exists():
-    for line in (ROOT / ".env").read_text().splitlines():
-        if "=" in line and not line.startswith("#"):
-            key, value = line.split("=", 1)
-            CFG[key.strip()] = value.strip().strip('"').strip("'")
+RAW.chmod(0o700)
+
+
+def private_write(path, body):
+    with tempfile.NamedTemporaryFile(dir=RAW, delete=False) as f:
+        f.write(body)
+    os.replace(f.name, path)
+
+
+def cache_body(data):
+    for header in data["Header"]:
+        header.pop("url", None)
+    body = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode()
+    if not clean(body):
+        raise ValueError("Unsafe AQS response refused")
+    return body
 
 
 def save(path, data):
     text = json.dumps(data, allow_nan=False, separators=(",", ":"), ensure_ascii=False)
     if any(v in text for v in CFG.values() if len(v) >= 6):
         raise ValueError("Sensitive content refused")
-    path.write_text(text)
+    if path.parent == RAW:
+        private_write(path, text.encode())
+    else:
+        path.write_text(text)
 
 
 def fetch(tag, url, params, auth=None, check=lambda d: True, timeout=90):
@@ -51,10 +67,12 @@ def fetch(tag, url, params, auth=None, check=lambda d: True, timeout=90):
     args = params.copy()
     headers = {}
     if auth == "epa":
-        assert url.startswith("https://aqs.epa.gov/")
+        if url != "https://aqs.epa.gov/data/api/dailyData/byCounty":
+            raise ValueError("Unexpected AQS destination")
         args.update(email=CFG["EPA_AQS_EMAIL"], key=CFG["EPA_AQS_KEY"])
     if auth == "nasa":
-        assert url.startswith("https://cmr.earthdata.nasa.gov/")
+        if url != "https://cmr.earthdata.nasa.gov/search/granules.json":
+            raise ValueError("Unexpected CMR destination")
         headers["Authorization"] = "Bearer " + CFG["EARTHDATA_TOKEN"]
     for attempt in range(4):
         try:
@@ -69,13 +87,16 @@ def fetch(tag, url, params, auth=None, check=lambda d: True, timeout=90):
             if status == 200:
                 d = r.json()
                 if check(d):
-                    path.write_bytes(r.content)
+                    body = cache_body(d) if auth == "epa" else r.content
+                    if auth and not clean(body):
+                        raise ValueError("Unsafe authenticated response refused")
+                    private_write(path, body)
                     info = dict(
                         url=public_url,
                         fetched=datetime.now(timezone.utc).isoformat(
                             timespec="seconds"
                         ),
-                        sha256=hashlib.sha256(r.content).hexdigest(),
+                        sha256=hashlib.sha256(body).hexdigest(),
                     )
                     save(meta, info)
                     return d, info

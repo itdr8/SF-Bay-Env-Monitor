@@ -112,6 +112,7 @@ export function get(
 ): number | undefined {
   const r = d.atlas.regions[c]
   if (!r) return
+  if (c === 'bay' && y <= 2025 && r.observed[y]?.[k + 'Counties'] < 3) return undefined
   const value = r.land[k] ?? (y <= 2025 ? r.observed[y]?.[k] : r.forecast[k]?.[y]?.[band])
   if (value == null || y <= 2025) return value
   const change =
@@ -257,4 +258,52 @@ export function grade(d: Data, c: string, l: Lever, pct?: number | null) {
     Math.max(0, Math.min(100, Math.round(value))) +
     '/100'
   )
+}
+
+export const minDays = (k: Metric) => (['peak', 'high'].includes(k) ? 270 : groups.Air.includes(k) ? 90 : 1)
+export const measuredDays = (row: Annual | undefined, k: Metric) =>
+  row?.[(['peak', 'high'].includes(k) ? 'pm' : k) + 'N'] ?? 0
+export function stationReading(row: Annual | undefined, k: Metric) {
+  if (row?.[k] == null || measuredDays(row, k) < minDays(k)) return undefined
+  return k === 'high' ? (365 * row.high) / row.pmN : row[k]
+}
+function average(values: number[]) {
+  return values.reduce((a, b) => a + b, 0) / values.length
+}
+function middle(values: number[]) {
+  values.sort((a, b) => a - b)
+  return (values[Math.floor((values.length - 1) / 2)] + values[Math.floor(values.length / 2)]) / 2
+}
+// Rebuild both endpoints from the same stations, retaining the county weighting.
+export function matchedChange(d: Data, c: string, y: number, k: Metric) {
+  if (y <= 2016 || y > 2025 || groups.Land.includes(k)) return
+  const water = groups.Water.includes(k)
+  const pairs = new Map<string, [number[], number[]]>()
+  let count = 0
+  for (const s of water ? d.waters : d.air) {
+    if ((c !== 'bay' && s.c !== c) || s.source === 'USGS NWIS') continue
+    const start = stationReading(s.years[2016], k),
+      end = stationReading(s.years[y], k)
+    if (start == null || end == null) continue
+    const group = pairs.get(s.c) ?? [[], []]
+    group[0].push(start)
+    group[1].push(end)
+    pairs.set(s.c, group)
+    count++
+  }
+  if (!count || (c === 'bay' && pairs.size < 6)) return
+  const agg = water ? middle : average
+  const endpoint = (i: 0 | 1) => average([...pairs.values()].map((p) => agg(p[i])))
+  const base = endpoint(0),
+    now = endpoint(1)
+  if (base <= 0) return
+  return { base, now, pct: Math.round((now / base - 1) * 100), count, counties: pairs.size }
+}
+
+export function modelSupport(d: Data, c: string, k: Metric) {
+  const r = d.atlas.regions[c]
+  const base = years.filter(
+    (n) => n <= 2025 && r.observed[n][k] != null && (c !== 'bay' || r.observed[n][k + 'Counties'] >= 3),
+  )
+  return base.length + ' of 10 years · last ' + (base.at(-1) ?? 'unavailable')
 }

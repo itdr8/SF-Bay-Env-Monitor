@@ -20,6 +20,9 @@ import {
   LibraryBig,
 } from 'lucide-react'
 import {
+  landmarks,
+  measuredDays,
+  minDays,
   county,
   groups,
   info,
@@ -57,11 +60,13 @@ const layers = [
   ['Water', Waves],
 ] as const
 function Timeline({
+  snapshot,
   y,
   change,
   playing,
   toggle,
 }: {
+  snapshot: boolean
   y: number
   change: (n: number) => void
   playing: boolean
@@ -75,7 +80,9 @@ function Timeline({
       </button>
       <div className="date-block">
         <b>{y}</b>
-        <span className={y > 2025 ? 'future' : ''}>{y > 2025 ? 'Projected' : 'Observed'}</span>
+        <span className={y > 2025 ? 'future' : ''}>
+          {snapshot ? 'Snapshot' : y > 2025 ? 'Scenario' : 'Observed'}
+        </span>
       </div>
       <div className="ruler">
         <div className="track">
@@ -120,7 +127,7 @@ function Timeline({
     </div>
   )
 }
-function Legend({ k, pillar, y }: { k: Metric; pillar: Pillar; y: number }) {
+function Legend({ d, k, pillar, y }: { d: Data; k: Metric; pillar: Pillar; y: number }) {
   const land = pillar === 'Land'
   return (
     <div className="legend paper">
@@ -174,6 +181,11 @@ function Legend({ k, pillar, y }: { k: Metric; pillar: Pillar; y: number }) {
           </span>
         )}
       </div>
+      {pillar === 'Air' &&
+        y <= 2025 &&
+        d.air.some((a) => a.years[y]?.[k] != null && measuredDays(a.years[y], k) < minDays(k)) && (
+          <div className="partial-key">◯ Partial · &lt;{minDays(k)} days</div>
+        )}
     </div>
   )
 }
@@ -244,11 +256,6 @@ function App({ d }: { d: Data }) {
     navigate('Explore')
     hints(false)
     expand(true)
-    history.replaceState(
-      null,
-      '',
-      '?' + new URLSearchParams({ lat: String(clean[1]), lng: String(clean[0]), q: label }),
-    )
   }
   function showStory(i: number) {
     const story = stories[i]
@@ -263,11 +270,21 @@ function App({ d }: { d: Data }) {
     adjust({ on: i === 1, index: 0, opacity: 90, date: i === 1 ? '2018-11-09' : story.year + '-09-09' })
   }
   useEffect(() => {
-    const query = new URLSearchParams(location.search)
-    if (query.has('lat') && query.has('lng')) {
+    function restore(query: URLSearchParams) {
+      if (!query.get('lat') || !query.get('lng')) return
       const pos: Pos = [Number(query.get('lng')), Number(query.get('lat'))]
-      if (pos.every(Number.isFinite)) place(pos, query.get('q')?.slice(0, 150) || undefined)
+      if (pos.every(Number.isFinite))
+        place(
+          pos,
+          landmarks.find((p) => p.pos.join() === pos.join())?.name ||
+            query.get('q')?.slice(0, 150) ||
+            undefined,
+        )
     }
+    restore(initialSpot)
+    const handle = () => restore(takeSpot())
+    window.addEventListener('hashchange', handle)
+    return () => window.removeEventListener('hashchange', handle)
   }, [])
   useEffect(() => {
     if (!message) return
@@ -538,7 +555,7 @@ function App({ d }: { d: Data }) {
             />
           </aside>
         )}
-        {!(mode === 'Simulator' && pin) && <Legend k={k} pillar={pillar} y={y} />}
+        {!(mode === 'Simulator' && pin) && <Legend d={d} k={k} pillar={pillar} y={y} />}
         {mode === 'Explore' && hint && !pin && (
           <button
             className="hint paper"
@@ -557,6 +574,7 @@ function App({ d }: { d: Data }) {
           </button>
         )}
         <Timeline
+          snapshot={pillar === 'Land' && (k !== 'active' || y <= 2026)}
           y={y}
           change={change}
           playing={playing}
@@ -598,6 +616,15 @@ root.render(
     Opening the Bay Area Atlas…
   </div>,
 )
+function takeSpot() {
+  const legacy = new URLSearchParams(location.search)
+  const hash = new URLSearchParams(location.hash.slice(1))
+  const query = hash.has('lat') ? hash : legacy
+  if (query.has('lat') || query.has('lng') || legacy.has('q'))
+    history.replaceState(null, '', location.pathname)
+  return query
+}
+const initialSpot = takeSpot()
 load()
   .then((d) => root.render(<App d={d} />))
   .catch(() =>

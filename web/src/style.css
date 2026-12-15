@@ -1907,3 +1907,35 @@ h3 {
     font-size: 9px;
   }
 }
+
+.basis,
+.partial-key {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.permission {
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.permission .actions {
+  margin-top: 10px;
+}
+.permission .actions button {
+  font-size: 12px;
+  padding: 8px;
+}
+.passport input[readonly] {
+  width: 100%;
+  margin-top: 8px;
+}
+@media (max-width: 759px) {
+  .mini .summary .basis {
+    display: none;
+  }
+}

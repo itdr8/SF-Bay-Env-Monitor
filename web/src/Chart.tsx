@@ -1,5 +1,15 @@
 import { useId, useState } from 'react'
-import { display, get, info, years, type Data, type Lever, type Metric, type Station } from './data'
+import {
+  stationReading,
+  display,
+  get,
+  info,
+  years,
+  type Data,
+  type Lever,
+  type Metric,
+  type Station,
+} from './data'
 type Props = {
   d: Data
   c: string
@@ -14,7 +24,7 @@ export default function Chart({ d, c, y, k, l, station, change }: Props) {
   const [hover, pick] = useState<number>()
   const time = station ? years.slice(0, 10) : years
   const annual = (year: number, band = 0) =>
-    station ? station.years[year]?.[k] : get(d, c, year, k, l, band)
+    station ? stationReading(station.years[year], k) : get(d, c, year, k, l, band)
   const values = time
     .flatMap((n) => [annual(n), annual(n, 4), annual(n, 3)])
     .filter(Number.isFinite) as number[]
@@ -144,7 +154,7 @@ export default function Chart({ d, c, y, k, l, station, change }: Props) {
           <span>Observed</span>
           {forecast && (
             <>
-              <span>Projected</span>
+              <span>Scenario</span>
               <span>80 / 95%</span>
             </>
           )}

@@ -1,0 +1,8 @@
+{
+  "name": "sf-bay-env-monitor",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": {
+    "bindings": [{ "name": "SEARCH", "class_name": "SearchGate", "script_name": "sf-bay-atlas-search" }],
+  },
+}
