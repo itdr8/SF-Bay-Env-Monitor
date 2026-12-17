@@ -119,7 +119,17 @@ function coverage({ d, c, k, y }: Settings) {
     y
   )
 }
-export function Overview({ s, simulate, files }: { s: Settings; simulate: () => void; files: () => void }) {
+export function Overview({
+  s,
+  simulate,
+  files,
+  children,
+}: {
+  s: Settings
+  simulate: () => void
+  files: () => void
+  children: ReactNode
+}) {
   const { d, c, k, l, pillar, y, change, metric } = s
   const value = get(d, c, y, k, l)
   const land = pillar === 'Land'
@@ -216,6 +226,7 @@ export function Overview({ s, simulate, files }: { s: Settings; simulate: () => 
           Simulate 2031
           <ArrowRight size={16} />
         </button>
+        {children}
       </div>
     </>
   )

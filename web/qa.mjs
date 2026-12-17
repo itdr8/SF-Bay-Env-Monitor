@@ -284,12 +284,51 @@ async function verifyMobileFiles(p) {
   pass('mobile site filters, dark guide, keyboard back and six viewport widths')
 }
 
+async function verifyStaticHome() {
+  const home = 'https://sfbay.fanj.net/'
+  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 375, height: 812 } })
+  try {
+    const response = await page.goto(root + '/')
+    assert.equal(response.status(), 200)
+    assert.doesNotMatch(response.headers()['x-robots-tag'] || '', /noindex/i)
+    assert.equal(await page.locator('meta[name="robots"][content*="noindex"]').count(), 0)
+    assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), home)
+    assert.equal(await page.locator('meta[property="og:url"]').getAttribute('content'), home)
+    assert.match(await page.title(), /San Francisco Bay Area Atlas/)
+    assert.match(await page.locator('meta[name=description]').getAttribute('content'), /2016–2025/)
+    const schema = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent())
+    const [site, app] = schema['@graph']
+    assert.equal(site['@type'], 'WebSite')
+    assert.equal(site.url, home)
+    assert.equal(site.name, await page.locator('h1').innerText())
+    assert.equal(app['@type'], 'WebApplication')
+    assert.equal(app.isPartOf['@id'], site['@id'])
+    assert.equal(app.url, home)
+    const guide = page.locator('#atlas-guide')
+    assert(await guide.isVisible())
+    assert.match(await guide.innerText(), /2026–2031/)
+    assert.equal(await guide.locator('h3').count(), 4)
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    pass('static mobile guide, canonical, social metadata and structured data without JavaScript')
+  } finally {
+    await page.close()
+  }
+}
+
 let p
 try {
+  await verifyStaticHome()
   p = await start(1440, 900)
   assert(!(await p.locator('.map-error,.warning').count()))
   assert.equal(await p.getByTestId('reading').innerText(), '6.0')
   await snap(p, 'desktop')
+  const about = p.locator('.guide-toggle summary')
+  await about.click()
+  assert(await p.locator('#atlas-guide').isVisible())
+  assert.equal(await p.locator('#atlas-guide a').getAttribute('href'), '/data/data_manifest.json')
+  await about.click()
+  await p.locator('.drawer').evaluate((node) => node.scrollTo(0, 0))
+  pass('same guide available in the interactive atlas')
   assert.match(await p.getByTestId('matched').innerText(), /15%/)
   assert.match(await p.locator('.basis').first().innerText(), /14 matched stations in 8 counties/)
   const metric = p.getByLabel('Map metric'),

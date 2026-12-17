@@ -4,6 +4,7 @@ import hashlib
 import json
 import re
 import sys
+import xml.etree.ElementTree as ET
 from datetime import datetime
 from urllib.parse import parse_qs, urlsplit
 
@@ -66,7 +67,25 @@ def verify_sites(datasets):
     print("Verified site exports and unique share IDs:", len(public_keys))
 
 
+def verify_discovery():
+    # Publish only real public pages. Pin coordinates and searches are private.
+    home = "https://sfbay.fanj.net/"
+    ns = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+    paths = [ROOT / "web/public"]
+    if (ROOT / "web/dist").exists():
+        paths.append(ROOT / "web/dist")
+    for path in paths:
+        sitemap = ET.parse(path / "sitemap.xml").getroot()
+        assert sitemap.tag == ns + "urlset"
+        assert [e.text for e in sitemap.findall(f"{ns}url/{ns}loc")] == [home]
+        rules = (path / "robots.txt").read_text().splitlines()
+        assert "Allow: /" in rules and f"Sitemap: {home}sitemap.xml" in rules
+        assert 'content="noindex"' in (path / "404.html").read_text()
+    print("Verified canonical sitemap, crawler discovery and error page.")
+
+
 def validate():
+    verify_discovery()
     manifest = read("data_manifest")
     datasets = manifest["datasets"]
     assert len(datasets) == 12

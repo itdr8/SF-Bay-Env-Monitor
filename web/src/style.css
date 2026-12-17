@@ -65,6 +65,7 @@ button:active {
 button:focus-visible,
 select:focus-visible,
 input:focus-visible,
+summary:focus-visible,
 a:focus-visible {
   outline: 3px solid #d9894b;
   outline-offset: 2px;
@@ -75,16 +76,6 @@ button svg {
 input[type='range'] {
   accent-color: var(--teal);
   height: 14px;
-}
-.loading {
-  display: flex;
-  height: 100dvh;
-  background: #f9f8f0;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  gap: 22px;
-  font: 26px var(--serif);
 }
 .app {
   --paper: #fcfbf6;
@@ -1656,6 +1647,7 @@ h3 {
   .mini .bridge,
   .mini .summary .chart,
   .mini .stats,
+  .mini .guide-toggle,
   .mini .summary .text-button,
   .mini .land-note {
     display: none;

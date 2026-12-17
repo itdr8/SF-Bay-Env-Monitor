@@ -108,3 +108,11 @@ npm run build --prefix web
 ```
 
 Verify both hostnames, the [manifest](https://sfbay.fanj.net/data/data_manifest.json) and the [social card](https://sfbay.fanj.net/og-preview.png). Review the actual Git index before any push. Do not publish raw response bodies or credentials.
+
+### Search and indexing
+
+The [sitemap](https://sfbay.fanj.net/sitemap.xml) lists only the canonical home page. Keep search terms, coordinates, site fragments and preview deployments out of it. Add a URL only when it serves a distinct public page. The [crawler rules](https://sfbay.fanj.net/robots.txt) point to the sitemap.
+
+Edit the introduction in `web/index.html`. Readers can use it without JavaScript and the interactive drawer reuses it under **About Bay Area Atlas**. Keep the page title, social previews and JSON-LD descriptions consistent with the published data.
+
+Run `(cd web && npx wrangler pages dev dist --port 4173)` after building to check Pages routing. Confirm that `/sitemap.xml` returns XML, an unknown path returns HTTP 404 and `/#sites` still opens the directory. The top-level `web/public/404.html` keeps Pages from serving the map at missing paths.

@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://sfbay.fanj.net/sitemap.xml

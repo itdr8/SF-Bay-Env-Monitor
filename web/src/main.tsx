@@ -654,7 +654,14 @@ function App({ d }: { d: Data }) {
           ) : mode === 'Stories' ? (
             <Stories index={story} choose={showStory} close={close} />
           ) : (
-            (passport ?? <Overview s={settings} simulate={simulate} files={() => browse(undefined, c)} />)
+            (passport ?? (
+              <Overview s={settings} simulate={simulate} files={() => browse(undefined, c)}>
+                <details className="guide-toggle">
+                  <summary>About Bay Area Atlas</summary>
+                  <div ref={attachGuide} />
+                </details>
+              </Overview>
+            ))
           )}
         </aside>
         {mode === 'Simulator' && pin && (
@@ -732,13 +739,11 @@ function App({ d }: { d: Data }) {
     </div>
   )
 }
-const root = createRoot(document.getElementById('root')!)
-root.render(
-  <div className="loading">
-    <img width="52" src="/mark.svg" alt="" />
-    Opening the Bay Area Atlas…
-  </div>,
-)
+// Keep the HTML guide readable during startup, then reuse it in the map drawer.
+const guide = document.getElementById('atlas-guide')!
+function attachGuide(node: HTMLDivElement | null) {
+  if (node) node.replaceChildren(guide)
+}
 function takeSpot() {
   const legacy = new URLSearchParams(location.search)
   const hash = new URLSearchParams(location.hash.slice(1))
@@ -749,11 +754,15 @@ function takeSpot() {
 }
 const initialSpot = takeSpot()
 load()
-  .then((d) => root.render(<App d={d} />))
-  .catch(() =>
-    root.render(
-      <div className="loading">
-        The atlas data could not load.<button onClick={() => location.reload()}>Try again</button>
-      </div>,
-    ),
-  )
+  .then((d) => createRoot(document.getElementById('root')!).render(<App d={d} />))
+  .catch(() => {
+    const status = document.getElementById('atlas-status')!
+    const retry = document.createElement('a')
+    retry.href = '/'
+    retry.textContent = 'Try again'
+    retry.onclick = (event) => {
+      event.preventDefault()
+      location.reload()
+    }
+    status.replaceChildren('The atlas data could not load. ', retry)
+  })

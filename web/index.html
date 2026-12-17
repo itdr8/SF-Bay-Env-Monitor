@@ -4,19 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#f9f8f2" />
-    <title>Bay Area Atlas · Air, Land &amp; Water, 2016–2031</title>
+    <title>San Francisco Bay Area Atlas | Air, Water &amp; Cleanup Sites</title>
     <meta
       name="description"
-      content="Search Bay Area cleanup sites, explore a decade of air and water observations, and try policy scenarios through 2031. Drop a pin for your Eco Passport."
+      content="Map air quality, water quality and cleanup sites across nine San Francisco Bay Area counties. Compare 2016–2025 observations and explore scenarios through 2031."
     />
     <link rel="canonical" href="https://sfbay.fanj.net/" />
     <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/guide.css" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://sfbay.fanj.net/" />
-    <meta property="og:title" content="Bay Area Atlas · Explore your environment" />
+    <meta property="og:site_name" content="Bay Area Atlas" />
+    <meta property="og:title" content="Bay Area Atlas · Air, water and cleanup sites" />
     <meta
       property="og:description"
-      content="Browse cleanup and waste facility records across nine counties. Explore air, land and water with your Eco Passport."
+      content="Drop a pin in the San Francisco Bay Area to find nearby monitors and cleanup records. Explore 2016–2025 observations and scenarios through 2031."
     />
     <meta property="og:image" content="https://sfbay.fanj.net/og-preview.png" />
     <meta property="og:image:width" content="1200" />
@@ -26,16 +28,84 @@
       content="Bay Area Atlas with air monitoring stations and an interactive timeline"
     />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Bay Area Atlas · Air, Land &amp; Water" />
+    <meta name="twitter:title" content="Bay Area Atlas · Air, water and cleanup sites" />
     <meta
       name="twitter:description"
       content="Explore cleanup sites, 2016–2025 observations and 2031 scenarios across all nine counties."
     />
     <meta name="twitter:image" content="https://sfbay.fanj.net/og-preview.png" />
+    <meta name="twitter:image:alt" content="Bay Area Atlas with air monitoring stations and an interactive timeline" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://sfbay.fanj.net/#website",
+            "url": "https://sfbay.fanj.net/",
+            "name": "Bay Area Atlas",
+            "alternateName": "San Francisco Bay Area Atlas",
+            "inLanguage": "en"
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://sfbay.fanj.net/#app",
+            "isPartOf": { "@id": "https://sfbay.fanj.net/#website" },
+            "url": "https://sfbay.fanj.net/",
+            "name": "Bay Area Atlas",
+            "description": "Compare air and water measurements, browse cleanup sites and explore policy scenarios across the nine counties of the San Francisco Bay Area.",
+            "applicationCategory": "ReferenceApplication",
+            "operatingSystem": "Any",
+            "browserRequirements": "JavaScript enabled for interactive maps",
+            "isAccessibleForFree": true,
+            "inLanguage": "en",
+            "image": "https://sfbay.fanj.net/og-preview.png",
+            "spatialCoverage": { "@type": "Place", "name": "San Francisco Bay Area, California" }
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
-    <div id="root"></div>
-    <noscript>This interactive atlas needs JavaScript.</noscript>
+    <div id="root">
+      <div class="atlas-intro">
+        <img width="46" height="46" src="/mark.svg" alt="" />
+        <h1>Bay Area Atlas</h1>
+        <p class="atlas-status" role="status" id="atlas-status">Opening the interactive map…</p>
+        <noscript>Enable JavaScript to explore the map, search for a site or compare counties.</noscript>
+        <article id="atlas-guide">
+          <h2>Explore the San Francisco Bay Area</h2>
+          <p>
+            Drop a pin to open an Eco Passport with nearby air monitors, water sampling stations and
+            cleanup sites. A nearby reading describes conditions at the station. Distance alone cannot
+            establish exposure at an address.
+          </p>
+          <h3>Air quality</h3>
+          <p>
+            Compare fine particles (PM2.5), ozone and nitrogen dioxide at EPA monitors. Move the timeline
+            to 2018 or 2020 to explore the peaks during California wildfire seasons.
+          </p>
+          <h3>Land and cleanup sites</h3>
+          <p>
+            Search California DTSC EnviroStor records by site name or ID. Check which contaminants the
+            agency lists as confirmed or potential. CalEnviroScreen 5.0 shows how census tracts rank
+            statewide. The land records are a 2026 snapshot.
+          </p>
+          <h3>Water quality</h3>
+          <p>
+            Compare water temperature and dissolved oxygen from California’s CEDEN network and USGS
+            Bay surveys. Sampling locations and seasons vary from year to year.
+          </p>
+          <h3>Nine counties, one timeline</h3>
+          <p>
+            Explore Alameda, Contra Costa, Marin, Napa, San Francisco, San Mateo, Santa Clara, Solano and
+            Sonoma. Air and water observations span 2016–2025, with gaps. Dashed lines show conditional
+            scenarios for 2026–2031. Shaded bands show uncertainty.
+          </p>
+          <a href="/data/data_manifest.json">Data sources and coverage (JSON)</a>
+        </article>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
