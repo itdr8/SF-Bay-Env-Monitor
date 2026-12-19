@@ -92,7 +92,12 @@ try {
     const graph = JSON.parse(info.json)['@graph']
     assert.equal(graph[0].url, home + path)
     if (path !== '/') {
-      assert.equal(await p.locator('script[src]').count(), 0, path)
+      // Only the same-origin choice control is present, never an injected analytics client.
+      assert.deepEqual(
+        await p.locator('script[src]').evaluateAll((nodes) => nodes.map((n) => n.getAttribute('src'))),
+        ['/atlas-privacy.js'],
+        path,
+      )
       assert.equal(graph[1]['@type'], 'BreadcrumbList')
       assert.equal(graph[1].itemListElement.at(-1).item, home + path)
       assert(info.text.length > 800, path + ' too little source text')

@@ -814,6 +814,12 @@ export function Sources({ d, close }: { d: Data; close: () => void }) {
         Nominatim. Public places only. Search results can be reused in memory for ten minutes. Shared
         coordinates are visible to anyone with the link.
       </p>
+      <p>
+        Optional Cloudflare Web Analytics measures page views and speed only with permission.
+        Searches and pins stay out of analytics. Hosting statistics still count requests.{' '}
+        <button type="button" data-privacy-settings="">Privacy choices</button>{' '}
+        <a href="/methodology/#privacy">Privacy details</a>
+      </p>
       <h3>Source register</h3>
       {d.sources.map((source) => (
         <details key={source.file}>

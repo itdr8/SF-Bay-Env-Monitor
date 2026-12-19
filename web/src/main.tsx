@@ -20,6 +20,7 @@ import {
   X,
   LibraryBig,
   Newspaper,
+  ShieldCheck,
 } from 'lucide-react'
 import {
   landmarks,
@@ -500,6 +501,9 @@ function App({ d }: { d: Data }) {
             <LibraryBig />
             <span>Sources</span>
           </button>
+          <button type="button" data-privacy-settings="" aria-label="Privacy choices" title="Privacy choices">
+            <ShieldCheck />
+          </button>
           <button
             className="theme"
             aria-label={dark ? 'Light atlas' : 'Dark atlas'}
@@ -779,6 +783,8 @@ function attachGuide(node: HTMLDivElement | null) {
   if (node) node.replaceChildren(guide)
 }
 function takeSpot() {
+  // Preserve the fact that a URL carried parameters, never their values.
+  if (location.search || location.hash) document.documentElement.dataset.privateEntry = ''
   const legacy = new URLSearchParams(location.search)
   const hash = new URLSearchParams(location.hash.slice(1))
   const query = ['lat', 'site', 'sites', 'county'].some((key) => hash.has(key)) ? hash : legacy

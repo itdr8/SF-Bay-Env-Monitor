@@ -127,6 +127,8 @@ function page({
 <meta name="twitter:image" content="${image}">
 <meta name="twitter:image:alt" content="${alt}">
 <link rel="stylesheet" href="/reports.css">
+<link rel="stylesheet" href="/atlas-privacy.css">
+<script defer src="/atlas-privacy.js"></script>
 <script type="application/ld+json">${JSON.stringify(graph).replaceAll('<', '\\u003c')}</script>
 </head><body>
 <a class="skip" href="#content">Skip to content</a>
@@ -144,7 +146,7 @@ ${stats ? `<dl class="stats">${stats}</dl>` : ''}
 ${body}
 </main>
 <footer><div class="wrap"><a class="brand" href="/"><img src="/mark.svg" width="31" height="31" alt="">Bay Area <em>Atlas</em></a>
-<div>${anchor('/counties/', 'County reports')}${anchor('/cleanup-sites/', 'Cleanup sites')}${anchor('/methodology/', 'Methodology')}${ref(source, 'Source code')}</div>
+<div>${anchor('/counties/', 'County reports')}${anchor('/cleanup-sites/', 'Cleanup sites')}${anchor('/methodology/', 'Methodology')}<button type="button" data-privacy-settings>Privacy choices</button>${ref(source, 'Source code')}</div>
 <p>Independent public-data atlas · San Francisco Bay Area, California. Map distances are approximate. Individual exposure cannot be determined from these records.</p></div></footer>
 </body></html>`
 }
@@ -541,7 +543,12 @@ function methods() {
         `
       <p>Distance and boundary calculations run in the browser. The map requests basemap and terrain tiles from external providers. Satellite mode requests NASA imagery. Map requests can reveal the general area being viewed. A water lookup requests a 0.1-degree grid cell from this site.</p>
       <p>Only after confirmation is an online lookup sent through the site’s search service to OpenStreetMap Nominatim. Choose a map point or a built-in place to avoid sending a search.</p>
-      <p>Spot links contain coordinates in the fragment after the # character. Anyone receiving the link can read them. The public directory and sitemap contain no visitor pins, searches or shared locations.</p>`,
+      <p>Spot links contain coordinates in the fragment after the # character. Anyone receiving the link can read them. The public directory and sitemap contain no visitor pins, searches or shared locations.</p>
+      <h3>Optional analytics</h3>
+      <p>Cloudflare hosts the atlas. Serving requests produces network statistics such as request counts and bandwidth even when you decline browser analytics. Cloudflare receives connection details such as your IP address to serve the site.</p>
+      <p>Only if you choose Allow, Cloudflare Web Analytics measures public page visits and loading speed. This can include the page path, referring website, device and browser details, approximate region and page performance. The atlas sends no search terms, pins, coordinates or map interactions to analytics. We skip links with query strings or fragments and turn off single-page navigation tracking.</p>
+      <p>Analytics uses no tracking cookies. If you make a choice, your browser stores that choice and an expiry day locally for up to 180 days. With storage blocked, the choice lasts for the current page. Global Privacy Control and Do Not Track keep measurements off. You can withdraw permission at any time in Privacy choices. This stops future browser reports. It cannot undo reports already sent.</p>
+      <p><button type="button" data-privacy-settings>Privacy choices</button> ${ref('https://developers.cloudflare.com/web-analytics/data-metrics/data-origin-and-collection/', 'Cloudflare data collection')}</p>`,
       ) +
       `<section class="chapter" id="sources"><div class="kicker">Data library</div><h2>Source directory</h2>
       <p class="measure">The manifest lists request URLs, retrieval times, record counts and coverage notes. The CARI index holds the full water-feature request log.</p>

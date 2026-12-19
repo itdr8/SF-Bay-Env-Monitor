@@ -77,6 +77,16 @@ def verify_discovery(cases):
         rules = (path / "robots.txt").read_text().splitlines()
         assert "Allow: /" in rules and f"Sitemap: {home}sitemap.xml" in rules
         assert 'content="noindex"' in (path / "404.html").read_text()
+        assert "atlas-privacy" not in (path / "404.html").read_text()
+        headers = (path / "_headers").read_text()
+        assert "Referrer-Policy: no-referrer" in headers
+        for prefix in ("/", "/counties/*", "/sites/*", "/methodology/*", "/cleanup-sites/*"):
+            assert "no-transform" in headers.split("\n" + prefix + "\n")[1].splitlines()[0]
+        control = (path / "atlas-privacy.js").read_text()
+        client = re.search(r"https://static\.cloudflareinsights\.com/beacon\.min\.js/v[0-9a-f]+", control)
+        assert client and client[0] in headers and "https://cloudflareinsights.com/cdn-cgi/rum" in headers
+        assert re.search(r"sha384-[A-Za-z0-9+/]{64}", control)
+        assert "script.integrity = integrity" in control and "spa: false" in control
     if not dist.exists():
         print(
             "Source crawler rules checked. Build the website to check its generated sitemap."
@@ -99,7 +109,11 @@ def verify_discovery(cases):
         assert f'rel="canonical" href="{home + route}"' in doc and "noindex" not in doc
         assert f'property="og:url" content="{home + route}"' in doc
         assert doc.count("<h1>") == 1
+        assert doc.count('defer src="/atlas-privacy.js"') == 1
+        assert doc.count('href="/atlas-privacy.css"') == 1
+        assert "cloudflareinsights.com" not in doc and "data-cf-beacon" not in doc
         if route:
+            assert "data-privacy-settings" in doc
             assert 'type="application/ld+json"' in doc and "BreadcrumbList" in doc
             assert 'href="/#lat=' not in doc and "maplibre-gl" not in doc
             card = "social/" + route.rstrip("/").replace("/", "-") + ".png"
