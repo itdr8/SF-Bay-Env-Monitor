@@ -28,25 +28,32 @@
     !document.documentElement.hasAttribute('data-private-entry') &&
     (!document.referrer || /^https:\/\/(?:[a-z0-9-]+\.)+[a-z]{2,}\/$/i.test(document.referrer))
 
+  const root = document.documentElement
+  let storageBlocked = false
   function read() {
     try {
       const raw = localStorage.getItem(key)
+      storageBlocked = false
       if (raw === null) return null
       const parts = /^(allow|decline)\.(\d{5})$/.exec(raw)
       if (parts && Number(parts[2]) > day() && Number(parts[2]) <= day() + 180) return parts[1]
       localStorage.removeItem(key)
     } catch {
-      // With storage blocked, an explicit choice applies to this document only.
+      // Do not default on if we cannot read an earlier opt-out.
+      storageBlocked = true
     }
     return null
   }
 
+  let mode = 'pending'
   let choice = read()
   let temporary = false
   let script
   let started = false
   let failed = false
-  const allowed = () => choice === 'allow' && !restricted() && eligible && location.href === canonical
+  const locked = () => restricted() || mode === 'blocked' || mode === 'unavailable' || mode === 'pending'
+  const enabled = () => !locked() && (choice === 'allow' || (!choice && !storageBlocked && mode === 'on'))
+  const publicPage = () => eligible && location.href === canonical
 
   function stop() {
     if (!script) return
@@ -59,7 +66,7 @@
   }
 
   function start() {
-    if (!allowed() || started || document.prerendering) return
+    if (!enabled() || !publicPage() || started || document.prerendering) return
     started = true
     script = document.createElement('script')
     script.async = true
@@ -76,57 +83,52 @@
     document.head.append(script)
   }
 
-  const strip = document.createElement('aside')
-  strip.id = 'atlas-choice'
-  strip.setAttribute('aria-label', 'Optional analytics')
-  strip.hidden = true
-  strip.innerHTML = `
-    <div>Allow Cloudflare to measure visits and page speed? <span>No tracking cookies. Searches and pins are excluded.</span>
-      <button type="button" data-details>Details</button></div>
-    <div class="choice-actions">
-      <button type="button" data-choice="decline">Decline</button>
-      <button type="button" data-choice="allow">Allow</button>
-    </div>`
-  const dialog = document.createElement('dialog')
-  dialog.id = 'atlas-settings'
-  dialog.setAttribute('aria-labelledby', 'atlas-settings-title')
-  dialog.innerHTML = `
-    <button type="button" class="choice-close" aria-label="Close privacy choices" autofocus>×</button>
-    <h2 id="atlas-settings-title">Privacy choices</h2>
-    <div class="choice-status" role="status"></div>
-    <p>With your permission, Cloudflare Web Analytics measures visits and page speed. It receives the public page path, the referring site when available, and browser and performance details.</p>
-    <p>We skip links with a query or a fragment. Analytics uses no cookies and receives no address searches, map pins or location history.</p>
-    <p>The atlas works either way. We save your choice and its expiry day on this device for up to 180 days when storage is available. You can change it here anytime.</p>
-    <a href="/methodology/#privacy">Map requests and hosting statistics ↗</a>
-    <div class="choice-actions">
-      <button type="button" data-choice="decline">Decline</button>
-      <button type="button" data-choice="allow">Allow</button>
-    </div>`
-  document.body.prepend(strip)
-  document.body.append(dialog)
-  document.documentElement.dataset.atlasPrivacy = 'ready'
-
+  // This switch represents the preference across public pages. Private arrivals
+  // are excluded even when a switch is on, including the privacy section's #link.
   function render() {
-    const signal = restricted()
-    strip.hidden = signal || choice !== null || !eligible || location.href !== canonical
-    const status = dialog.querySelector('.choice-status')
-    if (signal) status.textContent = 'Off · Your browser requests privacy.'
-    else if (choice !== 'allow') status.textContent = 'Optional analytics are off.'
-    else if (!eligible || location.href !== canonical) status.textContent = 'Allowed · Skipped for this link.'
-    else if (failed) status.textContent = 'Allowed · The measurement script is unavailable.'
-    else if (!script) status.textContent = 'Allowed · Starts on the next public page.'
-    else status.textContent = 'Optional analytics are on.'
-    if (temporary) status.textContent += ' This page only.'
-    dialog.querySelector('[data-choice="allow"]').disabled = signal
-    for (const button of dialog.querySelectorAll('[data-choice]')) {
-      button.setAttribute('aria-pressed', String(button.dataset.choice === (signal ? 'decline' : choice)))
+    const on = enabled()
+    const pending = mode === 'pending' && !restricted()
+    let status
+    if (restricted() || mode === 'blocked') status = 'Off at your browser’s request.'
+    else if (pending) status = 'Checking the regional default.'
+    else if (mode === 'unavailable')
+      status = 'Off because the privacy check was unavailable. Reload to retry.'
+    else {
+      if (temporary) status = 'Your choice applies to this page only.'
+      else if (choice) status = 'Using your saved choice.'
+      else if (storageBlocked) status = 'Off because saved choices are unavailable.'
+      else status = on ? 'On by regional default.' : 'Off by regional default.'
+      if (on && !publicPage()) status += ' This link is excluded.'
+      else if (on && failed) status += ' The measurement script is unavailable.'
+      else if (on && started && !script) status += ' Starts on the next public page.'
     }
+    root.dataset.atlasPrivacy = pending ? 'pending' : 'ready'
+    for (const button of document.querySelectorAll('[data-privacy-settings]')) {
+      button.setAttribute('role', 'switch')
+      button.setAttribute('aria-label', 'Web analytics')
+      button.setAttribute('aria-checked', String(on))
+      button.setAttribute('aria-disabled', String(locked()))
+      button.title = locked()
+        ? status
+        : 'Turn ' + (on ? 'off' : 'on') + ' Cloudflare Web Analytics. ' + status
+      button.setAttribute('aria-description', status)
+      const label = button.querySelector('b')
+      if (label) label.textContent = pending ? '…' : on ? 'On' : 'Off'
+    }
+    for (const note of document.querySelectorAll('[data-privacy-status]')) note.textContent = status
   }
 
-  function choose(value) {
-    if (value === 'allow' && restricted()) return
-    choice = value
-    if (choice !== 'allow') stop()
+  function sync() {
+    if (!temporary) choice = read()
+    if (!enabled() || !publicPage()) stop()
+    else start()
+    render()
+  }
+
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest?.('[data-privacy-settings]') || locked()) return
+    choice = enabled() ? 'decline' : 'allow'
+    if (choice === 'decline') stop()
     try {
       localStorage.setItem(key, choice + '.' + (day() + 180))
       temporary = false
@@ -138,30 +140,11 @@
         /* Storage is disabled. */
       }
     }
-    if (choice === 'allow') start()
-    if (dialog.open) dialog.close()
-    render()
-  }
-
-  for (const panel of [strip, dialog]) {
-    for (const button of panel.querySelectorAll('[data-choice]')) {
-      button.addEventListener('click', () => choose(button.dataset.choice))
-    }
-  }
-  dialog.querySelector('.choice-close').addEventListener('click', () => dialog.close())
-  // Esc dismisses this dialog without also closing the passport underneath it.
-  dialog.addEventListener('keydown', (event) => event.stopPropagation())
-  document.addEventListener('click', (event) => {
-    if (event.target.closest?.('[data-privacy-settings], #atlas-choice [data-details]')) {
-      render()
-      dialog.showModal()
-    }
+    sync()
   })
-  function sync() {
-    if (!temporary) choice = read()
-    if (!allowed()) stop()
-    render()
-  }
+
+  // The map header and sources panel mount after the static report controls.
+  document.addEventListener('atlas-privacy-mount', render)
   window.addEventListener('storage', (event) => {
     if (event.key === key || event.key === null) sync()
   })
@@ -175,7 +158,36 @@
     },
     true,
   )
-  document.addEventListener('prerenderingchange', start, { once: true })
-  start()
+  document.addEventListener('prerenderingchange', sync, { once: true })
+
+  async function policy() {
+    if (restricted()) return 'blocked'
+    try {
+      const response = await fetch('/api/analytics-policy', {
+        mode: 'same-origin',
+        credentials: 'omit',
+        cache: 'no-store',
+        referrerPolicy: 'no-referrer',
+        redirect: 'error',
+        signal: AbortSignal.timeout(2500),
+      })
+      if (
+        response.status === 200 &&
+        response.headers.get('content-type')?.split(';')[0] === 'application/json'
+      ) {
+        const data = await response.json()
+        if (['on', 'off', 'blocked'].includes(data?.mode)) return data.mode
+      }
+    } catch {
+      // A timeout, blocked request or unreadable response must never enable measurements.
+    }
+    return 'unavailable'
+  }
+
   render()
+  policy().then((result) => {
+    mode = result
+    // Re-read storage in case another tab changed the setting during the check.
+    sync()
+  })
 })()

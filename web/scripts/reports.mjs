@@ -8,6 +8,7 @@ import { approximate, cellPath, localWaters, waterName, waterYear } from '../src
 
 const home = 'https://sfbay.fanj.net'
 const source = 'https://github.com/itdr8/SF-Bay-Env-Monitor'
+const analyticsSwitch = '<button type="button" data-privacy-settings>Web analytics <b></b></button>'
 const read = (name) => JSON.parse(readFileSync('public/' + name + '.json', 'utf8'))
 const d = {
   atlas: read('data/atlas'),
@@ -146,7 +147,7 @@ ${stats ? `<dl class="stats">${stats}</dl>` : ''}
 ${body}
 </main>
 <footer><div class="wrap"><a class="brand" href="/"><img src="/mark.svg" width="31" height="31" alt="">Bay Area <em>Atlas</em></a>
-<div>${anchor('/counties/', 'County reports')}${anchor('/cleanup-sites/', 'Cleanup sites')}${anchor('/methodology/', 'Methodology')}<button type="button" data-privacy-settings>Privacy choices</button>${ref(source, 'Source code')}</div>
+<div>${anchor('/counties/', 'County reports')}${anchor('/cleanup-sites/', 'Cleanup sites')}${anchor('/methodology/', 'Methodology')}${anchor('/methodology/#privacy', 'Privacy')}${analyticsSwitch}${ref(source, 'Source code')}</div>
 <p>Independent public-data atlas · San Francisco Bay Area, California. Map distances are approximate. Individual exposure cannot be determined from these records.</p></div></footer>
 </body></html>`
 }
@@ -546,9 +547,12 @@ function methods() {
       <p>Spot links contain coordinates in the fragment after the # character. Anyone receiving the link can read them. The public directory and sitemap contain no visitor pins, searches or shared locations.</p>
       <h3>Optional analytics</h3>
       <p>Cloudflare hosts the atlas. Serving requests produces network statistics such as request counts and bandwidth even when you decline browser analytics. Cloudflare receives connection details such as your IP address to serve the site.</p>
-      <p>Only if you choose Allow, Cloudflare Web Analytics measures public page visits and loading speed. This can include the page path, referring website, device and browser details, approximate region and page performance. The atlas sends no search terms, pins, coordinates or map interactions to analytics. We skip links with query strings or fragments and turn off single-page navigation tracking.</p>
-      <p>Analytics uses no tracking cookies. If you make a choice, your browser stores that choice and an expiry day locally for up to 180 days. With storage blocked, the choice lasts for the current page. Global Privacy Control and Do Not Track keep measurements off. You can withdraw permission at any time in Privacy choices. This stops future browser reports. It cannot undo reports already sent.</p>
-      <p><button type="button" data-privacy-settings>Privacy choices</button> ${ref('https://developers.cloudflare.com/web-analytics/data-metrics/data-origin-and-collection/', 'Cloudflare data collection')}</p>`,
+      <p>Cloudflare Web Analytics measures public page views and load times without tracking cookies. Cloudflare estimates the connection’s country from its IP address. Our server returns only the analytics setting to this page. It does not ask for your device location. VPNs may change this estimate.</p>
+      <p>Analytics defaults on for US connections and off everywhere else, including unknown locations. Use the Analytics switch on the map or Web analytics in a report footer to change this. Global Privacy Control and Do Not Track keep it off. If the privacy check fails, we skip measurement.</p>
+      <p>Measurements can include the public page path, referring site, browser, device, approximate region and page performance. We exclude searches, map pins, coordinates and map interactions. Pages opened with query strings or fragments, including shared spots, skip analytics. Changes to the switch still apply to other public pages.</p>
+      <p>Only an explicit choice is saved in this browser, along with its expiry day. After 180 days or if you clear site data, the regional default applies again. If we cannot read your preferences, analytics defaults off. When storage is blocked, a choice lasts for this page only. Switching off stops future reports and cannot recall those already sent.</p>
+      <p>${analyticsSwitch} <span data-privacy-status role="status"></span></p>
+      <p>${ref('https://developers.cloudflare.com/web-analytics/data-metrics/data-origin-and-collection/', 'Cloudflare data collection')}</p>`,
       ) +
       `<section class="chapter" id="sources"><div class="kicker">Data library</div><h2>Source directory</h2>
       <p class="measure">The manifest lists request URLs, retrieval times, record counts and coverage notes. The CARI index holds the full water-feature request log.</p>

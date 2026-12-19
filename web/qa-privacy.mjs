@@ -2,6 +2,7 @@ import { chromium, request } from 'playwright'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { mkdir, readFile } from 'node:fs/promises'
+import { onRequest } from './functions/api/analytics-policy.js'
 
 // Run against a local Pages build with production host checks intact. Use Cloudflare's
 // unmodified, integrity-checked script but intercept all measurement posts before the network.
@@ -32,13 +33,23 @@ const load = (path) => {
   return files.get(path)
 }
 const snapshot = (p, label) => p.screenshot({ path: out + '/' + label + '.png', animations: 'disabled' })
-const bar = '#atlas-choice'
-const settings = '#atlas-settings'
-const accept = (p) => p.locator(bar + ' [data-choice=allow]').click()
-const decline = (p) => p.locator(bar + ' [data-choice=decline]').click()
-const set = (p, value) => p.locator(settings + ' [data-choice=' + value + ']').click()
+const settings = '[data-privacy-settings]'
+const controlFor = (p) => p.getByRole('switch', { name: 'Web analytics' }).first()
+const check = async (p, on, locked = false) => {
+  const button = controlFor(p)
+  await button.waitFor()
+  assert.equal(await button.getAttribute('aria-checked'), String(on))
+  assert.equal(await button.isDisabled(), locked)
+  assert.equal(await button.locator('b').textContent(), on ? 'On' : 'Off')
+  assert.equal(await p.locator('#atlas-choice, #atlas-settings, dialog[open]').count(), 0)
+}
+const toggle = (p) => controlFor(p).click()
 const read = (p) => p.evaluate((k) => localStorage.getItem(k), pref)
-const open = (p) => p.locator('[data-privacy-settings]').first().click()
+const save = (p, choice) =>
+  p.evaluate(
+    ([k, value]) => localStorage.setItem(k, value + '.' + (Math.floor(Date.now() / 86400000) + 7)),
+    [pref, choice],
+  )
 const triggerHidden = (p) =>
   p.evaluate(() => {
     // Exercise the page-end beacon even in headless browsers without background tabs.
@@ -49,7 +60,7 @@ const triggerHidden = (p) =>
 
 async function testContext(options = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
-  const log = { scripts: 0, posts: [], requests: 0, lookups: 0 }
+  const log = { scripts: 0, posts: [], requests: 0, lookups: 0, policies: 0 }
   if (options.gpc || options.dnt || options.noStorage) {
     await ctx.addInitScript(({ gpc, dnt, noStorage }) => {
       if (gpc) Object.defineProperty(navigator, 'globalPrivacyControl', { value: true })
@@ -67,7 +78,12 @@ async function testContext(options = {}) {
     page.setDefaultTimeout(15000)
     page.on('pageerror', (error) => failures.push('Unhandled script exception ' + error.name))
     page.on('console', (msg) => {
-      if (msg.type() === 'error' && !options.failClient && !/WebGL|tile/i.test(msg.text())) {
+      if (
+        msg.type() === 'error' &&
+        !options.failClient &&
+        !options.failPolicy &&
+        !/WebGL|tile/i.test(msg.text())
+      ) {
         failures.push(
           'Browser error ' +
             msg
@@ -146,6 +162,25 @@ async function testContext(options = {}) {
       })
     }
     if (u.origin === firstParty) {
+      if (u.pathname === '/api/analytics-policy') {
+        log.policies++
+        const h = await req.allHeaders()
+        if (req.method() !== 'GET' || u.search || req.postData() || h.cookie || h.referer || h.authorization)
+          failures.push('Policy request leaked metadata')
+        if (options.delayPolicy) await options.delayPolicy
+        if (options.failPolicy) return route.abort()
+        if (options.badPolicy) return route.fulfill(options.badPolicy)
+        // Exercise the deployed function's code with deterministic edge metadata.
+        // Production requests cannot supply this field through browser headers.
+        const request = new Request(u, { headers: options.edgeHeaders })
+        if (options.country !== null) request.cf = { country: options.country ?? 'US' }
+        const response = onRequest({ request })
+        return route.fulfill({
+          status: response.status,
+          headers: Object.fromEntries(response.headers),
+          body: await response.text(),
+        })
+      }
       // Never send a test query, synthetic address, or navigation referrer to the edge.
       if (u.pathname === '/api/place' && req.method() === 'POST' && req.postDataJSON().q === key) {
         log.lookups++
@@ -175,9 +210,14 @@ async function testContext(options = {}) {
     return route.continue()
   })
   const page = await ctx.newPage()
-  const go = async (path, p = page, referer = undefined) => {
+  const go = async (path, p = page, referer = undefined, ready = true) => {
     await p.goto(firstParty + path, { waitUntil: 'domcontentloaded', referer, timeout: 35000 })
-    if (!options.preview) await p.waitForSelector('html[data-atlas-privacy]', { state: 'attached' })
+    if (!options.preview) {
+      await p.waitForSelector(ready ? 'html[data-atlas-privacy=ready]' : 'html[data-atlas-privacy]', {
+        state: 'attached',
+      })
+      assert.equal(await p.locator('#atlas-choice, #atlas-settings, dialog[open]').count(), 0)
+    }
   }
   const until = async (check, message) => {
     for (let n = 0; n < 100; n++) {
@@ -208,50 +248,61 @@ try {
     const { ctx, log, page: p, go, until } = await testContext()
     await go('/')
     await p.locator('[data-testid=reading]').waitFor()
-    assert(await p.locator(bar).isVisible())
+    await check(p, true)
     assert.equal(await read(p), null)
-    assert.equal(log.requests, 0)
+    assert.deepEqual(await p.evaluate(() => Object.keys(localStorage)), [])
+    await until(() => log.posts.some((e) => e.page === home + '/'), 'US default missing')
     await p.waitForTimeout(1100)
     await snapshot(p, 'desktop')
-    for (const width of [320, 375, 390, 760, 861, 960, 980, 1152, 1280, 1440]) {
+    const widths = [
+      320, 350, 360, 370, 375, 384, 390, 425, 759, 760, 821, 860, 861, 960, 961, 1041, 1071, 1151, 1221, 1241,
+      1280, 1291, 1440,
+    ]
+    for (const width of widths) {
       await p.setViewportSize({ width, height: width === 320 ? 600 : 844 })
-      const ok = await p.evaluate(() => {
-        const [b, n, u, a, m] = ['.brand', 'nav', '.utilities', '#atlas-choice', 'main'].map((s) =>
+      const bounds = await p.evaluate(() => {
+        const [b, n, u, a, m] = ['.brand', 'nav', '.utilities', '[data-privacy-settings]', 'main'].map((s) =>
           document.querySelector(s).getBoundingClientRect(),
         )
-        const [no, yes] = [...document.querySelectorAll('#atlas-choice [data-choice]')].map((el) =>
-          el.getBoundingClientRect(),
-        )
-        return (
-          document.documentElement.scrollWidth <= innerWidth &&
-          m.bottom <= innerHeight + 1 &&
-          a.bottom <= b.top &&
-          b.right <= u.left &&
-          u.right <= innerWidth &&
-          Math.abs(no.width - yes.width) < 1 &&
-          no.height === yes.height &&
-          (innerWidth < 760 || (b.right <= n.left && n.right <= u.left))
-        )
+        return {
+          overflow: document.documentElement.scrollWidth - innerWidth,
+          height: m.bottom - innerHeight,
+          switchWidth: a.width,
+          headerGaps: [
+            u.left - b.right,
+            innerWidth - u.right,
+            ...(innerWidth < 760 ? [] : [n.left - b.right, u.left - n.right]),
+          ],
+        }
       })
-      assert(ok, 'Privacy UI at ' + width)
+      assert(
+        bounds.overflow <= 0 &&
+          bounds.height <= 1 &&
+          bounds.switchWidth > 48 &&
+          bounds.headerGaps.every((gap) => gap >= -0.5),
+        'Privacy UI at ' + width + ' ' + JSON.stringify(bounds),
+      )
       if (width === 390) {
-        await p.waitForTimeout(900)
+        await p.waitForTimeout(650)
         await snapshot(p, 'mobile')
       }
     }
-    await decline(p)
+    await toggle(p)
+    await check(p, false)
     assert.match(await read(p), /^decline\.\d{5}$/)
+    const withdrawn = log.requests
     await go(report)
-    assert(!(await p.locator(bar).isVisible()))
-    assert.equal(log.requests, 0)
-    await open(p)
-    await set(p, 'allow')
-    await until(() => log.posts.length > 0, 'No opt-in report')
-    assert.equal(log.posts[0].page, home + report)
+    await check(p, false)
+    assert.equal(log.requests, withdrawn)
+    await toggle(p)
+    await until(() => log.posts.some((e) => e.page === home + report), 'No opt-in report')
     assert.match(await read(p), /^allow\.\d{5}$/)
     await go('/')
     await p.locator('[data-testid=reading]').waitFor()
-    await until(() => log.posts.some((e) => e.page === home + '/'), 'Home opt-in missing')
+    await until(
+      () => log.posts.filter((e) => e.page === home + '/' && e.type === 1).length === 2,
+      'Home opt-in missing',
+    )
     const search = p.getByLabel('Search the Bay Area')
     await search.fill(key)
     await search.press('Enter')
@@ -264,20 +315,18 @@ try {
     await search.fill('94105')
     await search.press('Enter')
     await p.locator('.passport h2').filter({ hasText: '94105' }).waitFor()
-    await open(p)
+    await check(p, true)
     await snapshot(p, 'settings')
-    await p.keyboard.press('Escape')
     assert(await p.locator('.passport').isVisible())
     await triggerHidden(p)
     await p.waitForTimeout(350)
-    assert.equal(log.posts.filter((e) => e.page === home + '/' && e.type === 1).length, 1)
+    assert.equal(log.posts.filter((e) => e.page === home + '/' && e.type === 1).length, 2)
     assert.deepEqual(await p.evaluate(() => Object.keys(localStorage)), [pref])
     assert.equal((await ctx.cookies([home, endpoint, clientURL])).length, 0)
     const other = await ctx.newPage()
     await go('/cleanup-sites/', other)
     await until(() => log.posts.some((e) => e.page === home + '/cleanup-sites/'), 'Second tab missing')
-    await open(p)
-    await set(p, 'decline')
+    await toggle(p)
     for (const tab of [p, other]) {
       await tab.waitForFunction(() => !window.__cfBeacon && !document.querySelector('[data-cf-beacon]'))
     }
@@ -288,13 +337,17 @@ try {
     assert.equal(log.requests, after, 'Activity after withdrawal')
     await ctx.close()
     console.log(
-      'PASS 10 layouts, zero requests until opt-in, no analytics cookies, payload, map search, two-tab withdrawal',
+      'PASS',
+      widths.length,
+      'layouts, US default and manual opt-out, no analytics cookies, payload, map search, two-tab withdrawal',
     )
   }
   {
-    const { ctx, log, page: p, go, until } = await testContext()
+    const { ctx, log, page: p, go, until } = await testContext({ country: 'DE' })
     await go('/methodology/')
-    await accept(p)
+    await check(p, false)
+    assert.equal(log.requests, 0)
+    await toggle(p)
     await until(() => log.posts.length, 'Allow on first visit')
     await go('/counties/', p, 'https://example.org/')
     await until(() => log.posts.some((e) => e.page === home + '/counties/'), 'Public referral')
@@ -316,7 +369,7 @@ try {
         await p.locator('.maplibregl-canvas').waitFor()
         assert.equal(p.url(), home + '/')
       }
-      assert(!(await p.locator(bar).isVisible()))
+      await check(p, true)
       assert.equal(await p.locator('[data-cf-beacon]').count(), 0)
     }
     await p.goto('about:blank')
@@ -328,7 +381,7 @@ try {
     assert.equal(log.requests, before, 'Private arrival must not load analytics')
     await p.evaluate((k) => localStorage.setItem(k, 'allow.10000'), pref)
     await go('/counties/')
-    assert(await p.locator(bar).isVisible())
+    await check(p, false)
     assert.equal(await read(p), null)
     assert.equal(log.requests, before)
     await ctx.close()
@@ -336,31 +389,40 @@ try {
       'PASS clean referral, private paths, query and fragment links, legacy URL cleanup, expired choice',
     )
   }
-  for (const signal of ['gpc', 'dnt']) {
-    const { ctx, log, page: p, go } = await testContext({ [signal]: true })
+  for (const options of [
+    { gpc: true },
+    { dnt: true },
+    { edgeHeaders: { 'Sec-GPC': '1' } },
+    { edgeHeaders: { DNT: '1' } },
+  ]) {
+    const { ctx, log, page: p, go } = await testContext(options)
     await go(report)
-    await p.evaluate((k) => localStorage.setItem(k, 'allow.' + (Math.floor(Date.now() / 86400000) + 7)), pref)
+    await save(p, 'allow')
     await go('/counties/')
-    await open(p)
-    assert(await p.locator(settings + ' [data-choice=allow]').isDisabled())
-    assert(!(await p.locator(bar).isVisible()))
+    await check(p, false, true)
+    await controlFor(p).evaluate((button) => button.click())
     assert.equal(log.requests, 0)
+    assert.equal(log.policies, options.edgeHeaders ? 2 : 0)
     await ctx.close()
   }
   {
-    const { ctx, log, page: p, go } = await testContext({ noStorage: true })
+    const { ctx, log, page: p, go, until } = await testContext({ noStorage: true })
     await go(report)
-    await decline(p)
-    await go('/counties/')
-    assert(await p.locator(bar).isVisible())
+    await check(p, false)
     assert.equal(log.requests, 0)
+    await toggle(p)
+    await until(() => log.posts.length > 0, 'Temporary opt-in')
+    await toggle(p)
+    await go('/counties/')
+    await check(p, false)
+    assert.equal(log.scripts, 1)
     await ctx.close()
   }
   {
     const { ctx, log, page: p, go } = await testContext({ preview: 'https://sf-bay-env-monitor.pages.dev' })
     await go(report)
-    assert.equal(await p.locator(bar).count(), 0)
-    assert.equal(log.requests, 0)
+    assert.equal(await p.locator(settings).first().isVisible(), false)
+    assert.equal(log.requests + log.policies, 0)
     await ctx.close()
   }
   {
@@ -370,10 +432,8 @@ try {
     })
     const { ctx, log, page: p, go, until } = await testContext({ delay })
     await go(report)
-    await accept(p)
     await until(() => log.scripts, 'Script fetch pending')
-    await open(p)
-    await set(p, 'decline')
+    await toggle(p)
     finish()
     await p.waitForTimeout(550)
     await triggerHidden(p)
@@ -384,16 +444,100 @@ try {
   {
     const { ctx, log, page: p, go } = await testContext({ failClient: true })
     await go('/')
-    await accept(p)
     await p.locator('[data-testid=reading]').waitFor()
-    await open(p)
-    await p.locator('.choice-status').filter({ hasText: 'unavailable' }).waitFor()
-    await set(p, 'decline')
+    await p.locator('[data-privacy-settings][title*="unavailable"]').waitFor()
+    await toggle(p)
+    await check(p, false)
     assert.equal(log.posts.length, 0)
     await ctx.close()
   }
-  assert.deepEqual(failures, [])
   console.log('PASS GPC, DNT, blocked storage, preview exclusion, slow and blocked analytics')
+  for (const country of ['CA', 'GB', 'CH', 'JP', 'XX', null]) {
+    const { ctx, log, page: p, go } = await testContext({ country })
+    await go(report)
+    await check(p, false)
+    assert.equal(await read(p), null)
+    assert.equal(log.requests, 0)
+    await ctx.close()
+  }
+  for (const options of [
+    { failPolicy: true },
+    { badPolicy: { json: { mode: true } } },
+    { badPolicy: { contentType: 'text/html', body: '{"mode":"on"}' } },
+    { badPolicy: { contentType: 'application/json', body: 'invalid' } },
+  ]) {
+    const { ctx, log, page: p, go } = await testContext(options)
+    await go(report)
+    await check(p, false, true)
+    await save(p, 'allow')
+    await go('/methodology/')
+    await check(p, false, true)
+    assert.equal(log.requests, 0)
+    await ctx.close()
+  }
+  {
+    let finish
+    const delayPolicy = new Promise((resolve) => {
+      finish = resolve
+    })
+    const { ctx, log, page: p, go, until } = await testContext({ delayPolicy })
+    await go(report, p, undefined, false)
+    await until(() => log.policies > 0, 'Policy fetch pending')
+    assert.equal(log.requests, 0)
+    await save(p, 'decline')
+    finish()
+    await p.waitForSelector('html[data-atlas-privacy=ready]', { state: 'attached' })
+    await check(p, false)
+    await go('/methodology/')
+    await check(p, false)
+    assert.equal(log.requests, 0, 'Late policy overwrote earlier refusal')
+    await ctx.close()
+  }
+  {
+    let finish
+    const delayPolicy = new Promise((resolve) => {
+      finish = resolve
+    })
+    const { ctx, log, page: p, go } = await testContext({ delayPolicy })
+    await go(report)
+    await check(p, false, true)
+    finish()
+    await p.waitForTimeout(150)
+    assert.equal(log.requests, 0, 'Late US decision bypassed timeout')
+    await ctx.close()
+  }
+  {
+    const { ctx, log, page: p, go } = await testContext()
+    await ctx.addCookies([{ url: home, name: 'test', value: 'omit' }])
+    await go('/methodology/#privacy')
+    await check(p, true)
+    assert.equal(await p.locator(settings).count(), 2)
+    await toggle(p)
+    await check(p, false)
+    assert.equal(await p.locator(settings + '[aria-checked=false]').count(), 2)
+    await snapshot(p, 'privacy')
+    await go('/')
+    await p.getByRole('button', { name: 'Methodology and sources' }).click()
+    await p.locator('[data-privacy-status]').waitFor()
+    assert.equal(await p.locator(settings + '[aria-checked=false]').count(), 2)
+    assert.equal(log.requests, 0)
+    await ctx.close()
+  }
+  {
+    const { ctx, log, page: p, go } = await testContext({ country: 'GB' })
+    for (const url of publicPages) {
+      await go(new URL(url).pathname)
+      await check(p, false)
+      assert.equal(await p.locator('[data-cf-beacon]').count(), 0)
+    }
+    assert.equal(log.requests, 0)
+    assert.equal(log.policies, publicPages.size)
+    assert.equal(await read(p), null)
+    await ctx.close()
+    console.log('PASS', publicPages.size, 'public pages without prompts or default non-US measurements')
+  }
+  assert.deepEqual(failures, [])
+  console.log('PASS non-US, unknown regions, missing or delayed policy, saved refusal, synced controls')
   console.log('Verified official script integrity. Intercepted', total.posts, 'reports, forwarded none.')
 } finally {
   await browser.close()

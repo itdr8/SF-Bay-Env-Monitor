@@ -159,6 +159,7 @@ try {
   await ctx.close()
 
   const app = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+  await app.addInitScript(() => Object.defineProperty(navigator, 'globalPrivacyControl', { value: true }))
   const a = await app.newPage()
   pageErrors(a)
   const cells = []

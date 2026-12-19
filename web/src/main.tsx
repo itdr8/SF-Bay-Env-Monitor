@@ -20,7 +20,6 @@ import {
   X,
   LibraryBig,
   Newspaper,
-  ShieldCheck,
 } from 'lucide-react'
 import {
   landmarks,
@@ -45,7 +44,17 @@ import {
 } from './data'
 import MapView, { type Camera, type Lens } from './Map'
 import Finder from './Search'
-import { Compare, Overview, Passport, Simulator, Sources, Stories, stories, type Settings } from './Panels'
+import {
+  AnalyticsSwitch,
+  Compare,
+  Overview,
+  Passport,
+  Simulator,
+  Sources,
+  Stories,
+  stories,
+  type Settings,
+} from './Panels'
 import './style.css'
 import { SiteFiles, FileLegend } from './SiteFiles'
 import { useWaterways } from './Waterways'
@@ -501,9 +510,7 @@ function App({ d }: { d: Data }) {
             <LibraryBig />
             <span>Sources</span>
           </button>
-          <button type="button" data-privacy-settings="" aria-label="Privacy choices" title="Privacy choices">
-            <ShieldCheck />
-          </button>
+          <AnalyticsSwitch compact />
           <button
             className="theme"
             aria-label={dark ? 'Light atlas' : 'Dark atlas'}

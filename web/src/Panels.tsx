@@ -15,6 +15,7 @@ import {
   Flame,
   MapPin,
   RotateCcw,
+  ShieldCheck,
   SlidersHorizontal,
   TrainFront,
   TreePine,
@@ -706,6 +707,19 @@ export function Stories({
     </div>
   )
 }
+function connectSwitch(node: HTMLButtonElement | null) {
+  if (node) document.dispatchEvent(new Event('atlas-privacy-mount'))
+}
+
+export function AnalyticsSwitch({ compact = false }: { compact?: boolean }) {
+  return (
+    <button type="button" data-privacy-settings="" ref={connectSwitch}>
+      {compact && <ShieldCheck />}
+      {compact ? 'Analytics' : 'Web analytics'} <b />
+    </button>
+  )
+}
+
 export function Sources({ d, close }: { d: Data; close: () => void }) {
   return (
     <div className="inside sources">
@@ -815,10 +829,13 @@ export function Sources({ d, close }: { d: Data; close: () => void }) {
         coordinates are visible to anyone with the link.
       </p>
       <p>
-        Optional Cloudflare Web Analytics measures page views and speed only with permission.
-        Searches and pins stay out of analytics. Hosting statistics still count requests.{' '}
-        <button type="button" data-privacy-settings="">Privacy choices</button>{' '}
+        Cloudflare Web Analytics measures public page views and speed. It defaults on for US connections and
+        off elsewhere. Global Privacy Control and Do Not Track keep it off. Searches and pins stay out of
+        analytics. Hosting statistics still count requests.{' '}
         <a href="/methodology/#privacy">Privacy details</a>
+      </p>
+      <p>
+        <AnalyticsSwitch /> <span data-privacy-status="" role="status" />
       </p>
       <h3>Source register</h3>
       {d.sources.map((source) => (

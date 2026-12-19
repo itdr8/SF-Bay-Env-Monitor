@@ -87,6 +87,9 @@ def verify_discovery(cases):
         assert client and client[0] in headers and "https://cloudflareinsights.com/cdn-cgi/rum" in headers
         assert re.search(r"sha384-[A-Za-z0-9+/]{64}", control)
         assert "script.integrity = integrity" in control and "spa: false" in control
+        assert "atlas-choice" not in control and "showModal" not in control
+        assert "/api/analytics-policy" in control and "credentials: 'omit'" in control
+        assert "/api/analytics-policy" in json.loads((path / "_routes.json").read_text())["include"]
     if not dist.exists():
         print(
             "Source crawler rules checked. Build the website to check its generated sitemap."

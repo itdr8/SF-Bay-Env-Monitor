@@ -24,6 +24,8 @@ async function start(width, height) {
     permissions: ['clipboard-read', 'clipboard-write'],
     reducedMotion: 'reduce',
   })
+  // Keep regression traffic out of production Web Analytics.
+  await context.addInitScript(() => Object.defineProperty(navigator, 'globalPrivacyControl', { value: true }))
   const p = await context.newPage()
   p.setDefaultTimeout(11000)
   p.on('request', (req) => {
