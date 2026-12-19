@@ -73,6 +73,7 @@ export type Data = {
   imagery: Imagery[]
   satellite: { start: string; title: string }[]
   sources: Source[]
+  casePages: Record<string, string>
 }
 
 export const years = Array.from({ length: 16 }, (_, i) => 2016 + i)
@@ -105,6 +106,7 @@ export const groups: Record<Pillar, Metric[]> = {
   Water: ['do', 'temp'],
 }
 export const titles = { Air: 'Air quality', Land: 'Land burden', Water: 'Water quality' }
+export const countyPath = (name: string) => '/counties/' + name.toLowerCase().replaceAll(' ', '-') + '/'
 export const fmt = (v?: number | null, places = 1) =>
   v == null || !Number.isFinite(v)
     ? '—'
@@ -212,6 +214,7 @@ export async function load(): Promise<Data> {
     imagery,
     satellite,
     sources: manifest.datasets,
+    casePages: manifest.casePages ?? {},
   }
 }
 export function county(d: Data, pos: Pos) {

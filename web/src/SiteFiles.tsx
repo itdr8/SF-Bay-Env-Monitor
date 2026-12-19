@@ -1,4 +1,5 @@
 import { useState, useMemo, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { Waterways, type WaterLayer } from './Waterways'
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -36,6 +37,7 @@ import './sites.css'
 
 type Props = {
   d: Data
+  waterLayer: WaterLayer
   q: Criteria
   pin?: Pin
   selected?: Site
@@ -155,6 +157,9 @@ export function SiteFiles(props: Props) {
           </button>
         </div>
         <h2>{pin ? 'Nearby sites' : 'Site files'}</h2>
+        <a href="/cleanup-sites/" className="reading-link">
+          Cleanup guide &amp; case studies <ArrowUpRight size={14} />
+        </a>
         {pin ? (
           <div className="radius-box">
             <div>
@@ -455,6 +460,7 @@ function Concerns({
 }
 function SiteRecord({
   d,
+  waterLayer,
   site: s,
   pin,
   results,
@@ -471,9 +477,7 @@ function SiteRecord({
   const km = pin
     ? results.hits.find((r) => r.site.pos[0] === s.pos[0] && r.site.pos[1] === s.pos[1])?.km
     : undefined
-  const same = d.sites.filter(
-    (row) => row.id !== s.id && row.pos[0] === s.pos[0] && row.pos[1] === s.pos[1],
-  )
+  const same = d.sites.filter((row) => row.id !== s.id && row.pos[0] === s.pos[0] && row.pos[1] === s.pos[1])
   const listed = s.confirmed ?? []
   const possible = s.potential ?? []
   const overlap = possible.filter((x) => listed.includes(x)).length
@@ -540,6 +544,11 @@ function SiteRecord({
           readOnly
           onFocus={(e) => e.target.select()}
         />
+      )}
+      {!s.haz && d.casePages[siteId(s)] && (
+        <a href={d.casePages[siteId(s)]} className="reading-link">
+          Read case study &amp; source document <ArrowUpRight size={14} />
+        </a>
       )}
       <dl className="file-meta">
         <dt>{s.haz ? 'Facility type' : 'Program'}</dt>
@@ -614,6 +623,7 @@ function SiteRecord({
           </RecordBlock>
         </>
       )}
+      <Waterways layer={waterLayer} />
       <p className="note record-caveat">
         DTSC snapshot · {snapshot(d, s.haz)?.coverage}. Points are approximate. A status date is not a
         cleanup timeline. Listings do not measure concentration, exposure or risk at nearby homes. Missing

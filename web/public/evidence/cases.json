@@ -1,0 +1,276 @@
+[
+  {
+    "id": "60003267",
+    "slug": "saving-cleaners",
+    "name": "Saving Cleaners",
+    "question": "Which Saving Cleaners is this?",
+    "summary": "The state’s first-year evaluation list places this record at 1641 McKee Road in San Jose. The eight-digit project number distinguishes it from similarly named businesses elsewhere in the Bay Area.",
+    "interpretation": "DTSC lists PCE, TCE and vinyl chloride among the confirmed concerns and flags soil vapor as a potential medium. The selection list gives no spill date or volume. A building-specific air sample would answer a different question.",
+    "document": {
+      "url": "https://dtsc.ca.gov/wp-content/uploads/sites/31/2022/06/112-List-Word-Version-1_sw.pdf",
+      "fetched": "2026-12-19T17:58:48+00:00",
+      "access": "Indexed DTSC list text only. Direct file requests returned HTTP 403 during review.",
+      "title": "Year 1 dry-cleaner list",
+      "date": "Year 1",
+      "page": 1
+    }
+  },
+  {
+    "id": "70000133",
+    "slug": "west-oakland-bart",
+    "name": "West Oakland BART Station",
+    "question": "Where does the plan apply?",
+    "summary": "The state approved a plan for part of the station property on 7th Street, where the Mandela Station development is proposed. The plan describes removing soil from building areas.",
+    "interpretation": "The notice discusses mercury, PCBs and other compounds in addition to the lead and arsenic in the public export. Keep the project area in mind when reading it. The filing does not describe conditions throughout West Oakland.",
+    "document": {
+      "url": "https://ceqanet.lci.ca.gov/2012102047/27/Attachment/4whi8J",
+      "fetched": "2026-12-19T17:55:52+00:00",
+      "sha256": "2e6f38d8f3c89f8026e60b357d669f2a23bc9018dad6afcb465977d9ab425780",
+      "posting": {
+        "url": "https://ceqanet.lci.ca.gov/2012102047/27",
+        "fetched": "2026-12-19T17:54:45+00:00",
+        "sha256": "2fa9718e389406995b7fc5e8e1b80a1d5558bb8d417b65a6987f8c198366525c"
+      },
+      "title": "Mandela Station remedial action plan",
+      "date": "2025-08-26",
+      "page": 2
+    }
+  },
+  {
+    "id": "07280002",
+    "slug": "zeneca-richmond",
+    "name": "Zeneca Richmond Ag Products",
+    "question": "Why does this record mention a neighboring campus?",
+    "summary": "DTSC announced groundwater injections for the week of October 9, 2023 at the former Stauffer chemical site. The planned work also reached into the University of California’s Richmond Field Station to the west.",
+    "interpretation": "The aim was to break down volatile organic compounds in groundwater. The notice gives a schedule. Follow-up sampling would be needed to judge how concentrations changed.",
+    "document": {
+      "url": "https://rfs-env.berkeley.edu/sites/default/files/20230908_zeneca_work_notice_gw_injections_english_ada.pdf",
+      "fetched": "2026-12-19T17:55:45+00:00",
+      "sha256": "eb91358c76b9fc24a72ca9c7d916b247c0fd55e26c63b4536755b2e0029a9911",
+      "title": "DTSC groundwater work notice · UC Berkeley archive",
+      "date": "2023-09",
+      "page": 2
+    }
+  },
+  {
+    "id": "60003977",
+    "slug": "oak-hill-apartments",
+    "name": "Oak Hill Apartments",
+    "question": "What does the former range have to do with the apartments?",
+    "summary": "The filing describes shallow soil at a former gun range in Marin County. The removal plan calls for taking about 3,430 cubic yards of soil off site and discusses lead and polycyclic aromatic hydrocarbons.",
+    "interpretation": "The export’s contaminant fields are empty for this record. The soil information above comes from the December filing. The earlier status date in the register records a separate event.",
+    "document": {
+      "url": "https://ceqanet.lci.ca.gov/2022030718/7/Attachment/gk5OYp",
+      "fetched": "2026-12-19T17:55:51+00:00",
+      "sha256": "a38a41d83f38d4d0e920c3de7fa67167f67918342921ee7cb446c32a710efa55",
+      "posting": {
+        "url": "https://ceqanet.lci.ca.gov/2022030718/7",
+        "fetched": "2026-12-19T17:54:44+00:00",
+        "sha256": "b0e8431e6827458e9afdfa728f9ea41d9741dcf40bec189fdf0436b1759e37bb"
+      },
+      "title": "Former gun range removal work plan",
+      "date": "2026-12-01",
+      "page": 2
+    }
+  },
+  {
+    "id": "28490007",
+    "slug": "napa-gas-plant",
+    "name": "Former Napa-1 Gas Plant",
+    "question": "Why does the plan divide the site in two?",
+    "summary": "The first unit covers almost all of the old gas plant footprint. The second extends off site. The decision describes targeted soil removal, a protective cover and deeper groundwater treatment for the first unit.",
+    "interpretation": "The plan also calls for monitoring groundwater and soil gas. A single map pin cannot show the two unit boundaries or tell a reader where a sample was taken.",
+    "document": {
+      "url": "https://ceqanet.lci.ca.gov/2021070071/2/Attachment/yGT9nc",
+      "fetched": "2026-12-19T17:55:47+00:00",
+      "sha256": "6c2cf38120a16ceb3ff90d2e34ad1d3d0aa7a9612864a6b7d3baa1d26b0277eb",
+      "posting": {
+        "url": "https://ceqanet.lci.ca.gov/2021070071/2",
+        "fetched": "2026-12-19T17:54:42+00:00",
+        "sha256": "3c282c7f28a0c1fdda1cc3ddcd93f67ad866179e1f6e63c1724075a7d335ad55"
+      },
+      "title": "Former Napa-1 manufactured gas plant decision",
+      "date": "2022-10-06",
+      "page": 2
+    }
+  },
+  {
+    "id": "60002487",
+    "slug": "harbor-view",
+    "name": "Harbor View Property",
+    "question": "What would a cap cover?",
+    "summary": "The removal plan for eight adjoining Redwood City properties describes gathering soil containing asbestos in designated areas. It calls for at least two feet of clean fill over the material.",
+    "interpretation": "The plan favors placing that soil beneath future paved surfaces. To check what was actually built, look for a completion report identifying the final cap boundaries.",
+    "document": {
+      "url": "https://ceqanet.lci.ca.gov/2018012016/6/Attachment/C_DZ3B",
+      "fetched": "2026-12-19T17:55:48+00:00",
+      "sha256": "19a9b8bac7ec4d131941da74ea4c1f78c315aa376ffe35448bb1d3d5f44b4b5f",
+      "posting": {
+        "url": "https://ceqanet.lci.ca.gov/2018012016/6",
+        "fetched": "2026-12-19T17:54:43+00:00",
+        "sha256": "c06877b581e045bfd0846592815f464f27671c69928aa7a32cc762bd7fcfeeb7"
+      },
+      "title": "Harbor View removal work plan",
+      "date": "2025-08-21",
+      "page": 2
+    }
+  },
+  {
+    "id": "60001753",
+    "slug": "vallejo-gas-plant",
+    "name": "Former Vallejo Gas Plant",
+    "question": "How does the work vary across the property?",
+    "summary": "The filing separates the former gas works into two units. It describes excavation and transport to permitted disposal facilities, along with controls on how the land can be used.",
+    "interpretation": "The public record carries a restriction flag. The actual covenant defines which land and activities it covers. The date of the state decision alone cannot establish when the work finished.",
+    "document": {
+      "url": "https://ceqanet.lci.ca.gov/2018102054/4/Attachment/KdLMF4",
+      "fetched": "2026-12-19T17:55:47+00:00",
+      "sha256": "c9bb6d55607a75a94e9e1cea83af658b40bcfc54c0fd0b9cb51049a99c42b66a",
+      "posting": {
+        "url": "https://ceqanet.lci.ca.gov/2018102054/4",
+        "fetched": "2026-12-19T17:54:43+00:00",
+        "sha256": "cae0159a336fa46dbb1f662d826743485531a329a8bf319155f4f698aa092016"
+      },
+      "title": "Vallejo manufactured gas plant determination",
+      "date": "2022-09-15",
+      "page": 2
+    }
+  },
+  {
+    "id": "38370044",
+    "slug": "treasure-island",
+    "name": "Naval Station Treasure Island",
+    "question": "Is this one project or an entire former base?",
+    "summary": "This number covers the former naval station. A revised 2023 management plan identifies it as the base record and describes procedures for contractors disturbing soil or pumping groundwater during construction.",
+    "interpretation": "Other EnviroStor entries cover individual parts of the island. Check the project number and work area before applying a base-wide list of concerns to a particular parcel.",
+    "document": {
+      "url": "https://media.api.sf.gov/documents/SGMP_0004-007-005_Treasure_Island_Rev_03-17-23-compressed.pdf",
+      "fetched": "2026-12-19T17:57:55+00:00",
+      "sha256": "fcb5e4bd23488472b6f2e33e5621d3d72a3bb9979de8278a4683199e5cb71120",
+      "title": "Soil and groundwater management plan · San Francisco archive",
+      "date": "2023-03-17",
+      "page": 13
+    }
+  },
+  {
+    "id": "60003135",
+    "slug": "gravenstein-highway",
+    "name": "1009–1011 Gravenstein Highway",
+    "question": "Why does the plan draw a line around the trees?",
+    "summary": "The approved plan describes digging outside a protected tree line and taking soil samples afterward to check the excavation. Other measures include burying and covering affected soil on the property.",
+    "interpretation": "The decision also calls for monitoring depth to groundwater and recording land-use controls. A depth measurement alone says nothing about the chemical composition of the water.",
+    "document": {
+      "url": "https://ceqanet.lci.ca.gov/2023070072/6/Attachment/xtCaPS",
+      "fetched": "2026-12-19T17:55:50+00:00",
+      "sha256": "267de58e9c51ba7b695a38e780c14ec6f78cca3a39ae730c6559375bcb03df31",
+      "posting": {
+        "url": "https://ceqanet.lci.ca.gov/2023070072/6",
+        "fetched": "2026-12-19T17:54:44+00:00",
+        "sha256": "335c604d53327750f1485fa07e8ac142aff2222e8959d893bfb871e8c37135ee"
+      },
+      "title": "Gravenstein Highway removal work plan",
+      "date": "2025-03-25",
+      "page": 2
+    }
+  },
+  {
+    "id": "60002945",
+    "slug": "tilden-way",
+    "name": "Tilden Way & Clement Avenue",
+    "question": "How much of the corridor is involved?",
+    "summary": "The work plan addresses lead and arsenic in soil north of Tilden Way near Blanding Avenue. It describes excavating roughly 1,800 cubic yards from a portion of the former rail corridor and taking it off site.",
+    "interpretation": "The listed depths range from two to four and a half feet. Those figures describe the excavation plan. The other substances in the export do not all appear as targets of this specific action.",
+    "document": {
+      "url": "https://ceqanet.lci.ca.gov/2025081038/Attachment/Lg2ni2",
+      "fetched": "2026-12-19T17:55:49+00:00",
+      "sha256": "c179f004c4da5a90cbeba6da27391d70dbe5f8b45a1f534e218cc15d28b4b48e",
+      "posting": {
+        "url": "https://ceqanet.lci.ca.gov/2025081038",
+        "fetched": "2026-12-19T17:54:43+00:00",
+        "sha256": "47da023f28a6bf36b80e6b3eae846e4df817e1db01ef31971258ea35253f8343"
+      },
+      "title": "Transportation project exemption notice",
+      "date": "2025-08-22",
+      "page": 3
+    }
+  },
+  {
+    "id": "60003402",
+    "slug": "baypointe",
+    "name": "Baypointe Redevelopment",
+    "question": "What is planned for the landscaped areas?",
+    "summary": "The state filing for 210 Baypointe Parkway discusses soil samples containing arsenic, lead, hexavalent chromium, cobalt and nickel. Its proposed work includes removing shallow soil where landscaping is planned.",
+    "interpretation": "The design uses clean imported soil and permeable pavers as covers. The two-foot excavation depth in the filing describes selected areas of the development.",
+    "document": {
+      "url": "https://ceqanet.lci.ca.gov/2022120253/4/Attachment/MV0EO8",
+      "fetched": "2026-12-19T17:55:50+00:00",
+      "sha256": "3203b286c347c36253caac36c71fddb9580189978c0fb2a9b5da3c2dd97b4282",
+      "posting": {
+        "url": "https://ceqanet.lci.ca.gov/2022120253/4",
+        "fetched": "2026-12-19T17:54:44+00:00",
+        "sha256": "06caf12415fd299ee5d7fc46c25c339356a58dce13b33bba576768109c9c1283"
+      },
+      "title": "210 Baypointe Parkway removal plan",
+      "date": "2025-09-02",
+      "page": 1
+    }
+  },
+  {
+    "id": "48330003",
+    "slug": "mare-island",
+    "name": "Mare Island Eastern Transfer Parcel",
+    "question": "How can a certified site still need maintenance?",
+    "summary": "The Area C1 plan describes different remedies within the former shipyard. At two investigation sites it calls for treating groundwater in place. At Building 91 it discusses removal of flooring, concrete, soil and dust.",
+    "interpretation": "The later registry entry pairs certification with continuing operation and maintenance. The remedy depends on the work area, so a single status label cannot describe every building or well.",
+    "document": {
+      "url": "https://ceqanet.lci.ca.gov/2024070319/2/Attachment/oRW4SR",
+      "fetched": "2026-12-19T17:55:47+00:00",
+      "sha256": "d45fa23fa974084807e77cec348987dda8692d4d99ac4bfb9ff8d212999c0739",
+      "posting": {
+        "url": "https://ceqanet.lci.ca.gov/2024070319/2",
+        "fetched": "2026-12-19T17:54:42+00:00",
+        "sha256": "0eee075fb69eafc9630dd510cfc33fa0a4c9fe83d0630c61766b21bec2ab7253"
+      },
+      "title": "Investigation Area C1 remedial plan",
+      "date": "2024-10-18",
+      "page": 1
+    }
+  },
+  {
+    "id": "60002949",
+    "slug": "san-antonio-school",
+    "name": "Proposed San Antonio Elementary School",
+    "question": "Which material does the school plan address?",
+    "summary": "The decision covers five Mountain View parcels. It describes naturally occurring asbestos in native soil and calls for barriers including foundations, walkways and surfaced play areas to separate people from that soil.",
+    "interpretation": "The export lists additional contaminants. The November plan focuses on the underlying soil. It cannot establish whether a particular surface has since been installed.",
+    "document": {
+      "url": "https://ceqanet.lci.ca.gov/2022070275/6/Attachment/uI797r",
+      "fetched": "2026-12-19T17:55:49+00:00",
+      "sha256": "d06a065fd84ab8a6999734ea0590356e1559aebf0037d22d04dc659db1b2461b",
+      "posting": {
+        "url": "https://ceqanet.lci.ca.gov/2022070275/6",
+        "fetched": "2026-12-19T17:54:44+00:00",
+        "sha256": "6fef3070b588d2efec5080d56726e8fd5d9a160b82d949fb4e4bdb10bd7d3f25"
+      },
+      "title": "San Antonio school removal work plan",
+      "date": "2026-11-19",
+      "page": 2
+    }
+  },
+  {
+    "id": "60003264",
+    "slug": "bay-view-cleaners",
+    "name": "Bay View Cleaners & Laundry",
+    "question": "How can you identify the right laundry?",
+    "summary": "The state’s evaluation list pairs this number with 1153 Shafter Avenue in San Francisco. A separate laundry on Third Street appears under a different number. The addresses help distinguish the projects.",
+    "interpretation": "The export names several compounds including PCE and TCE, with soil vapor as a potential medium. That field alone does not establish whether vapor has entered any building.",
+    "document": {
+      "url": "https://dtsc.ca.gov/wp-content/uploads/sites/31/2022/06/112-List-Word-Version-1_sw.pdf",
+      "fetched": "2026-12-19T17:58:48+00:00",
+      "access": "Indexed DTSC list text only. Direct file requests returned HTTP 403 during review.",
+      "title": "Year 1 dry-cleaner list",
+      "date": "Year 1",
+      "page": 1
+    }
+  }
+]

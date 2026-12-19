@@ -24,10 +24,54 @@ def main():
     data[0]["caveats"] += (
         " Napa ends May 2021. No eligible annual NO₂ in 2024–25. Only Solano qualified for 2025 ozone. San Mateo PM gap in 2023."
     )
+    cases = json.loads((OUT.parent / "evidence/cases.json").read_bytes())
+    ecology = json.loads((OUT.parent / "cari/index.json").read_bytes())
     meta = {
         "datasets": data,
+        "casePages": {
+            case["id"]: "/sites/" + case["id"] + "-" + case["slug"] + "/"
+            for case in cases
+        },
+        "supplements": [
+            {
+                "file": "/evidence/cases.json",
+                "source": "DTSC, California State Clearinghouse, UC Berkeley and City of San Francisco archives",
+                "version": "Editorial review 2026-12-19, matched by eight-digit EnviroStor ID",
+                "records": len(cases),
+                "coverage": "Year 1 evaluation list and selected 2022–2026 documents",
+                "caveats": "Each linked document includes its original URL, check time and page in cases.json. Two entries use indexed text of the DTSC list because the origin returned 403. Other PDFs are hash-verified. This selection is not a complete chronology.",
+                "requests": [case["document"] for case in cases],
+            },
+            {
+                **{
+                    key: ecology[key]
+                    for key in (
+                        "source",
+                        "version",
+                        "records",
+                        "counts",
+                        "coverage",
+                        "caveats",
+                        "license",
+                        "notice",
+                    )
+                },
+                "file": "/cari/index.json",
+                "requestLog": "/cari/index.json",
+                "requests": [
+                    r
+                    for r in ecology["requests"]
+                    if "/query?" not in r["url"] or "returnIdsOnly" in r["url"]
+                ],
+                "requestCount": len(ecology["requests"]),
+            },
+        ],
         "auth": "AQS email/key and NASA Bearer credential omitted. Each logged URL includes all data-selection parameters. SHA-256 hashes refer to cached bodies after removal of echoed AQS request URLs.",
-        "generated": max(m["fetched"] for s in data for m in s["requests"]),
+        "generated": max(
+            m["fetched"]
+            for s in data + [ecology, {"requests": [c["document"] for c in cases]}]
+            for m in s["requests"]
+        ),
         "mapServices": {
             "OpenFreeMap": "https://tiles.openfreemap.org/planet",
             "relief": "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png",

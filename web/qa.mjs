@@ -325,7 +325,9 @@ try {
   const about = p.locator('.guide-toggle summary')
   await about.click()
   assert(await p.locator('#atlas-guide').isVisible())
-  assert.equal(await p.locator('#atlas-guide a').getAttribute('href'), '/data/data_manifest.json')
+  for (const href of ['/counties/', '/cleanup-sites/', '/methodology/', '/data/data_manifest.json']) {
+    assert.equal(await p.locator('#atlas-guide a[href="' + href + '"]').count(), 1)
+  }
   await about.click()
   await p.locator('.drawer').evaluate((node) => node.scrollTo(0, 0))
   pass('same guide available in the interactive atlas')

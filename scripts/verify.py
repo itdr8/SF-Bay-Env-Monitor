@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime
 from urllib.parse import parse_qs, urlsplit
 
+from case_documents import verify_documents
 from common import CFG, COUNTIES, OUT, RAW, ROOT, YEARS
 from model_forecast import METRICS, forecast, read
 
@@ -67,25 +68,98 @@ def verify_sites(datasets):
     print("Verified site exports and unique share IDs:", len(public_keys))
 
 
-def verify_discovery():
+def verify_discovery(cases):
     # Publish only real public pages. Pin coordinates and searches are private.
     home = "https://sfbay.fanj.net/"
     ns = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
-    paths = [ROOT / "web/public"]
-    if (ROOT / "web/dist").exists():
-        paths.append(ROOT / "web/dist")
-    for path in paths:
-        sitemap = ET.parse(path / "sitemap.xml").getroot()
-        assert sitemap.tag == ns + "urlset"
-        assert [e.text for e in sitemap.findall(f"{ns}url/{ns}loc")] == [home]
+    dist = ROOT / "web/dist"
+    for path in [OUT.parent] + ([dist] if dist.exists() else []):
         rules = (path / "robots.txt").read_text().splitlines()
         assert "Allow: /" in rules and f"Sitemap: {home}sitemap.xml" in rules
         assert 'content="noindex"' in (path / "404.html").read_text()
-    print("Verified canonical sitemap, crawler discovery and error page.")
+    if not dist.exists():
+        print(
+            "Source crawler rules checked. Build the website to check its generated sitemap."
+        )
+        return
+    routes = {"", "counties/", "cleanup-sites/", "methodology/"}
+    routes.update(
+        "counties/" + name.lower().replace(" ", "-") + "/" for name in COUNTIES.values()
+    )
+    routes.update(f"sites/{row['id']}-{row['slug']}/" for row in cases)
+    sitemap = ET.parse(dist / "sitemap.xml").getroot()
+    assert sitemap.tag == ns + "urlset"
+    urls = [e.text for e in sitemap.findall(f"{ns}url/{ns}loc")]
+    assert len(urls) == len(routes) and set(urls) == {home + path for path in routes}
+    assert {p.relative_to(dist).as_posix() for p in dist.rglob("index.html")} == {
+        route + "index.html" for route in routes
+    }
+    for route in routes:
+        doc = (dist / route / "index.html").read_text()
+        assert f'rel="canonical" href="{home + route}"' in doc and "noindex" not in doc
+        assert f'property="og:url" content="{home + route}"' in doc
+        assert doc.count("<h1>") == 1
+        if route:
+            assert 'type="application/ld+json"' in doc and "BreadcrumbList" in doc
+            assert 'href="/#lat=' not in doc and "maplibre-gl" not in doc
+            card = "social/" + route.rstrip("/").replace("/", "-") + ".png"
+            assert f'property="og:image" content="{home + card}"' in doc
+            assert f'name="twitter:image" content="{home + card}"' in doc
+            dimensions = (dist / card).read_bytes()[16:24]
+            assert int.from_bytes(dimensions[:4], "big") == 1200
+            assert int.from_bytes(dimensions[4:], "big") == 630
+    for file in OUT.parent.rglob("*"):
+        if file.is_file():
+            copy = dist / file.relative_to(OUT.parent)
+            assert copy.is_file() and copy.read_bytes() == file.read_bytes(), file.name
+    print("Verified", len(routes), "public canonical URLs, crawler rules and 404.")
+
+
+def verify_supplements(manifest, cases, hashes):
+    assert manifest["casePages"] == {
+        row["id"]: f"/sites/{row['id']}-{row['slug']}/" for row in cases
+    }
+    evidence, ecology = manifest["supplements"]
+    assert evidence["records"] == len(cases)
+    assert evidence["requests"] == [row["document"] for row in cases]
+    path = OUT.parent / "cari"
+    index = json.loads((path / "index.json").read_bytes())
+    assert (
+        index["records"]
+        == ecology["records"]
+        == sum(stats["published"] for stats in index["counts"].values())
+    )
+    for stats in index["counts"].values():
+        assert stats["selected"] == sum(
+            stats[k]
+            for k in ("published", "omittedClass", "empty", "outside", "degenerate")
+        )
+    assert index["license"] == "GPL-3.0-or-later"
+    assert "GNU GENERAL PUBLIC LICENSE" in (path / "COPYING.txt").read_text()
+    assert "San Francisco Estuary Institute" in (path / "NOTICE.txt").read_text()
+    assert {p.stem for p in path.glob("*.json")} == set(index["cells"]) | {"index"}
+    for name, digest in index["cells"].items():
+        assert re.fullmatch(r"[0-9]+-[0-9]+", name)
+        data = (path / (name + ".json")).read_bytes()
+        assert len(data) < 20_000_000 and hashlib.sha256(data).hexdigest() == digest
+        assert json.loads(data)["cell"] == name
+    assert ecology["requestCount"] == len(index["requests"])
+    for request in index["requests"]:
+        url = urlsplit(request["url"])
+        assert url.scheme == "https" and url.netloc in {
+            "www.arcgis.com",
+            "services2.arcgis.com",
+        }
+        assert datetime.fromisoformat(request["fetched"]).tzinfo
+        assert not set(parse_qs(url.query)).intersection({"email", "key", "token"})
+        if hashes is not None:
+            assert request["sha256"] in hashes
+    print("Verified", len(index["cells"]), "CARI tiles and source request inventory.")
 
 
 def validate():
-    verify_discovery()
+    cases = verify_documents(raw="--raw" in sys.argv)
+    verify_discovery(cases)
     manifest = read("data_manifest")
     datasets = manifest["datasets"]
     assert len(datasets) == 12
@@ -103,6 +177,7 @@ def validate():
         if "--raw" in sys.argv
         else None
     )
+    verify_supplements(manifest, cases, hashes)
     for ds in datasets:
         assert (
             ds["records"] > 0
@@ -199,7 +274,9 @@ def audit():
                 if name in ("web/dist", "web/public") and re.search(
                     r" [0-9]+\.", p.name
                 ):
-                    raise RuntimeError("Unexpected numbered copy in publication files")
+                    raise RuntimeError(
+                        f"Unexpected numbered copy in {p.relative_to(ROOT)}"
+                    )
                 if not clean(p.read_bytes()):
                     raise RuntimeError("Possible credential in publication paths")
     print("Publication paths clean.", len(CFG), "local credential fields checked.")

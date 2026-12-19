@@ -28,6 +28,7 @@ import {
 } from './data'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { colors, groupFor, siteId, type Entry } from './siteData'
+import type { Waters } from './waters'
 
 setWorkerUrl(workerUrl)
 export type Camera = { pos?: Pos; zoom?: number; c?: string; files?: boolean; km?: number }
@@ -47,6 +48,8 @@ type Props = {
   entries?: Entry[]
   selected?: Site
   radius?: number
+  water?: Waters['map']
+  waterPos?: Pos
   onPin: (pos: Pos, name?: string, source?: string, detail?: string) => void
   home: () => void
 }
@@ -106,6 +109,8 @@ function basemap(d: Data, dark: boolean): StyleSpecification {
         clusterRadius: 44,
       },
       radius: { type: 'geojson', data: featureCollection([]) },
+      waterways: { type: 'geojson', data: featureCollection([]) },
+      vicinity: { type: 'geojson', data: featureCollection([]) },
       tracts: { type: 'geojson', data: d.tracts },
       cities: {
         type: 'geojson',
@@ -318,6 +323,36 @@ function basemap(d: Data, dark: boolean): StyleSpecification {
           'text-size': 11,
         },
         paint: { 'text-color': labels, 'text-halo-width': 1.3, 'text-halo-color': land },
+      },
+      {
+        id: 'aquatic-areas',
+        type: 'fill',
+        source: 'waterways',
+        filter: ['==', ['geometry-type'], 'Polygon'],
+        paint: {
+          'fill-color': ['case', ['==', ['get', 'kind'], 'Wetland'], '#529979', '#4285a1'],
+          'fill-opacity': 0.47,
+        },
+      },
+      {
+        id: 'channels',
+        type: 'line',
+        source: 'waterways',
+        paint: {
+          'line-color': [
+            'case',
+            ['==', ['get', 'kind'], 'Wetland'],
+            dark ? '#9fdaba' : '#276e4e',
+            dark ? '#8fd6f0' : '#216887',
+          ],
+          'line-width': ['case', ['==', ['geometry-type'], 'LineString'], 2.6, 0.9],
+        },
+      },
+      {
+        id: 'vicinity',
+        type: 'line',
+        source: 'vicinity',
+        paint: { 'line-color': dark ? '#a6d7ea' : '#296d87', 'line-width': 1.5, 'line-dasharray': [3, 3] },
       },
       {
         id: 'radius-area',
@@ -562,6 +597,16 @@ export default function MapView(props: Props) {
       marker.remove()
     }
   }, [pin, ready, dark])
+  useEffect(() => {
+    const m = map.current
+    if (!m || !ready || !m.getLayer('channels')) return
+    void (m.getSource('waterways') as GeoJSONSource).setData(props.water ?? featureCollection([]))
+    void (m.getSource('vicinity') as GeoJSONSource).setData(
+      props.water && props.waterPos
+        ? circle(props.waterPos, 1, { units: 'kilometers', steps: 96 })
+        : featureCollection([]),
+    )
+  }, [props.water, props.waterPos, ready, dark])
   useEffect(() => {
     const m = map.current
     if (!m || !ready || !m.getLayer('points')) return

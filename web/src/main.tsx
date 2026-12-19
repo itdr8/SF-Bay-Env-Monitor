@@ -19,6 +19,7 @@ import {
   Wind,
   X,
   LibraryBig,
+  Newspaper,
 } from 'lucide-react'
 import {
   landmarks,
@@ -46,6 +47,7 @@ import Finder from './Search'
 import { Compare, Overview, Passport, Simulator, Sources, Stories, stories, type Settings } from './Panels'
 import './style.css'
 import { SiteFiles, FileLegend } from './SiteFiles'
+import { useWaterways } from './Waterways'
 import { defaults, filterSites, indexSites, siteById, siteId, type Criteria } from './siteData'
 
 function safeDate(y: number, date: string) {
@@ -216,6 +218,8 @@ function App({ d }: { d: Data }) {
   const [query, filter] = useState<Criteria>(defaults)
   const [selected, focusFile] = useState<Site>()
   const inFiles = mode === 'Files'
+  const waterPos = inFiles ? selected?.pos : mode === 'Explore' || mode === 'Simulator' ? pin?.pos : undefined
+  const water = useWaterways(waterPos, (pos) => fly({ pos, files: inFiles, zoom: 13.5 }))
   const fileRows = useMemo(() => (inFiles ? indexSites(d.sites, pin) : []), [d, pin, inFiles])
   const results = useMemo(() => filterSites(fileRows, query), [fileRows, query])
   function browse(center?: Pin, area = 'bay', site?: Site) {
@@ -344,8 +348,23 @@ function App({ d }: { d: Data }) {
   }
   useEffect(() => {
     function restore(query: URLSearchParams) {
+      const area = query.get('county') ?? 'bay'
+      if (!Object.hasOwn(d.atlas.regions, area)) {
+        tell('Choose one of the nine Bay Area counties.')
+        return
+      }
       if (query.has('sites')) {
-        browse()
+        browse(undefined, area)
+        if (query.get('status') === 'active') filter({ ...defaults, area, group: 'Active' })
+        return
+      }
+      if (query.has('county')) {
+        navigate('Explore')
+        region(area)
+        expand(true)
+        hints(false)
+        metric(query.get('layer') === 'water' ? 'do' : query.get('layer') === 'land' ? 'pct' : 'pm')
+        change(2025)
         return
       }
       if (query.has('site')) {
@@ -415,6 +434,7 @@ function App({ d }: { d: Data }) {
     compare = () => navigate('Compare')
   const passport = pin && (
     <Passport
+      waterLayer={water}
       nearby={() => browse(pin)}
       pin={pin}
       key={pin.pos.join()}
@@ -472,6 +492,10 @@ function App({ d }: { d: Data }) {
           ))}
         </nav>
         <div className="utilities">
+          <a className="reports-link" href="/counties/" aria-label="County reports" title="County reports">
+            <Newspaper />
+            <span>Reports</span>
+          </a>
           <button aria-label="Methodology and sources" onClick={() => navTo('Sources')}>
             <LibraryBig />
             <span>Sources</span>
@@ -499,6 +523,8 @@ function App({ d }: { d: Data }) {
           entries={inFiles ? results.hits : undefined}
           selected={inFiles ? selected : undefined}
           radius={inFiles && pin ? query.radius : undefined}
+          water={water.shown ? water.data?.map : undefined}
+          waterPos={waterPos}
         />
         <Finder d={d} openSite={(s) => browse(undefined, 'bay', s)} go={(p) => place(p.pos, p.name)} />
         <div className="layer-wrap">
@@ -623,6 +649,7 @@ function App({ d }: { d: Data }) {
             </button>
           ) : inFiles ? (
             <SiteFiles
+              waterLayer={water}
               d={d}
               q={query}
               results={results}
@@ -667,6 +694,7 @@ function App({ d }: { d: Data }) {
         {mode === 'Simulator' && pin && (
           <aside className="second paper">
             <Passport
+              waterLayer={water}
               nearby={() => browse(pin)}
               pin={pin}
               s={settings}
@@ -734,6 +762,12 @@ function App({ d }: { d: Data }) {
             Terrain
           </a>
           {lens.on ? ' · NASA GIBS' : ''}
+          {water.shown && (
+            <>
+              {' '}
+              · <a href="/methodology/#waterways">SFEI CARI</a>
+            </>
+          )}
         </div>
       </main>
     </div>
@@ -747,8 +781,8 @@ function attachGuide(node: HTMLDivElement | null) {
 function takeSpot() {
   const legacy = new URLSearchParams(location.search)
   const hash = new URLSearchParams(location.hash.slice(1))
-  const query = hash.has('lat') || hash.has('site') || hash.has('sites') ? hash : legacy
-  if (query.has('site') || query.has('sites') || query.has('lat') || query.has('lng') || legacy.has('q'))
+  const query = ['lat', 'site', 'sites', 'county'].some((key) => hash.has(key)) ? hash : legacy
+  if (['site', 'sites', 'lat', 'lng', 'county'].some((key) => query.has(key)) || legacy.has('q'))
     history.replaceState(null, '', location.pathname)
   return query
 }

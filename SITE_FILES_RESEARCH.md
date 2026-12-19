@@ -1,4 +1,12 @@
-# Site files · evidence review for v2.1
+# Site files · document review
+
+## Published selection · 19 December 2026
+
+The [case register](web/public/evidence/cases.json) links 14 projects across the nine counties to 13 distinct documents. Twelve PDFs were downloaded and checked by project number and page. These include ten CEQAnet notices, a DTSC work notice in UC Berkeley’s archive and a Treasure Island management plan hosted by San Francisco. The two dry-cleaner records use indexed text from the same Year 1 state list, with access limitations shown on both pages. The [Richmond notice](https://rfs-env.berkeley.edu/sites/default/files/20230908_zeneca_work_notice_gw_injections_english_ada.pdf#page=2) supplies the explicit ID missing from the earlier Richmond search.
+
+The small [document checker](scripts/case_documents.py) can fetch missing public files with `--fetch` and compare locally cached PDFs with the reviewed checksums using `--raw`. A new document requires a fresh reading of its ID, dates and scope. PDF contents and private working notes stay out of the public website. Structured fields come from the DTSC export. The summaries describe only what the cited documents support.
+
+## Original feasibility review
 
 **Decision on 15 December 2026 (UTC)** — Start with curated links to case-specific notices. Keep the status date, notice date and event date in distinct fields. A fully automated chronology for the 365 mapped active cases is unproven. These research samples are separate from the v2.0 map data.
 

@@ -1,6 +1,7 @@
 """Rebuild the compact atlas from cached agency responses or fetch missing inputs."""
 
 import air
+import cari
 import ceden
 import cruise
 import land
@@ -24,6 +25,7 @@ if __name__ == "__main__":
     satellite.main()
     places.places()
     places.imagery()
+    cari.main()
     model_forecast.main()
     manifest.main()
     verify.validate()

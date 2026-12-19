@@ -1,0 +1,41 @@
+CALIFORNIA AQUATIC RESOURCE INVENTORY · BAY AREA EXTRACT
+
+San Francisco Estuary Institute (SFEI). 2026. California Aquatic Resource
+Inventory (CARI), version 3.3. Accessed December 19, 2026.
+https://apps.wildlife.ca.gov/bios6/
+https://ecoatlas.org/developers/
+
+Original inventory © San Francisco Estuary Institute and Aquatic Science Center.
+CDFW BIOS layers 2836 (streams) and 2835 (wetlands and open water).
+https://www.arcgis.com/home/item.html?id=d754b2cb85e74241ab602c61aeb37067
+https://www.arcgis.com/home/item.html?id=faf57cc0797e4fbd9b81b3c13a542447
+
+Bay Area Atlas modified this regional extract on December 19, 2026. The
+files in this directory are a separate dataset distributed under the
+GNU General Public License version 3 or (at your option) any later version.
+See COPYING.txt. No warranty of any kind is provided, including
+merchantability or fitness for a particular purpose. The State makes no
+guarantee of accuracy, completeness or reliability. Use within the limits
+of the source mapping scales. This inventory cannot replace a survey.
+
+Machine-readable sources, dates, checksums, coverage and omissions
+https://sfbay.fanj.net/cari/index.json
+Extraction and packing scripts
+https://github.com/itdr8/SF-Bay-Env-Monitor/blob/main/scripts/cari.py
+https://github.com/itdr8/SF-Bay-Env-Monitor/blob/main/web/scripts/pack-cari.mjs
+Coordinate decoder
+https://github.com/itdr8/SF-Bay-Env-Monitor/blob/main/web/src/waters.ts
+
+Each .json cell contains local paths in WGS84. Coordinates were generalized
+on export with an offset of 0.00003 degrees, rounded to 5 decimal places,
+split into geometry parts and delta encoded. Where an exterior ring or
+line collapsed, the source geometry was requested again to 7 decimal places
+without generalization. Paths prefixed with ! use this higher precision.
+Within a path, a comma separates each block of eight vertices. The running
+coordinate deltas continue across these block boundaries.
+Degenerate paths and zero-area holes are omitted. Large shapes may be cut beyond
+the 1 km search halo. Adjacent cells overlap. Count by layer and OBJECTID.
+Metadata preserves each contributing source dataset and estimated year where
+supplied. Hidden and unclassified features are omitted. Historical imagery
+years vary. A mapped channel may be underground or dry. Proximity alone
+cannot establish any connection, flow direction, contamination or exposure.

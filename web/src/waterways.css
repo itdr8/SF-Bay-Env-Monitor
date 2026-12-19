@@ -1,0 +1,76 @@
+.waterways {
+  margin: 16px 0;
+  padding-block: 16px;
+  border-block: 1px solid var(--rule);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.waterways h3,
+.waterways a,
+.water-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--teal);
+}
+.waterways h3 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.waterways h3 span,
+.waterways li span {
+  font: 11px var(--mono);
+  margin-left: auto;
+  color: var(--ink);
+}
+.waterways ul {
+  padding: 0;
+  margin: 0;
+}
+.waterways li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 1px 7px;
+  margin: 11px 0;
+  border-left: 3px solid #357d9b;
+  padding-left: 9px;
+}
+.waterways li[data-kind='Wetland'] {
+  border-color: #559175;
+}
+.waterways li b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.waterways small {
+  grid-column: 1 / -1;
+  font-size: 11px;
+}
+.waterways p,
+.waterways small {
+  color: var(--muted);
+}
+.waterways p {
+  font-size: 12px;
+  margin: 9px 0;
+}
+.waterways a {
+  width: fit-content;
+  font-size: 11.5px;
+}
+.waterways p button,
+.waterways a:hover {
+  text-decoration: underline;
+}
+.water-toggle {
+  padding: 8px 12px;
+  border-radius: 7px;
+  background: var(--soft);
+  font-weight: 600;
+}
+.water-toggle[aria-pressed='true'] {
+  background: var(--teal);
+  color: var(--paper);
+}

@@ -7,5 +7,13 @@
   Cache-Control: public, max-age=31536000, immutable
 /data/*
   Cache-Control: public, max-age=0, must-revalidate
+  X-Robots-Tag: noindex
+/evidence/*
+  X-Robots-Tag: noindex
+/cari/*
+  Cache-Control: public, max-age=0, must-revalidate
+  X-Robots-Tag: noindex
+/sitemap.xml
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
 /
   Cache-Control: public, max-age=0, must-revalidate, no-transform

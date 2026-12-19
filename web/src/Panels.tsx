@@ -1,4 +1,6 @@
 import { useState, useMemo, useRef, useEffect, type ReactNode } from 'react'
+import { Waterways, type WaterLayer } from './Waterways'
+import { countyPath } from './data'
 import {
   ArrowLeft,
   ArrowRight,
@@ -226,6 +228,11 @@ export function Overview({
           Simulate 2031
           <ArrowRight size={16} />
         </button>
+        {c !== 'bay' && (
+          <a className="reading-link" href={countyPath(d.atlas.regions[c].name)}>
+            Read the {d.atlas.regions[c].name} County report <ArrowUpRight size={14} />
+          </a>
+        )}
         {children}
       </div>
     </>
@@ -261,6 +268,7 @@ function localLink(pin: Pin, digits: number) {
 }
 export function Passport({
   pin,
+  waterLayer,
   s,
   close,
   simulate,
@@ -269,6 +277,7 @@ export function Passport({
   compact = false,
 }: {
   pin: Pin
+  waterLayer: WaterLayer
   s: Settings
   close: () => void
   simulate: () => void
@@ -387,6 +396,10 @@ export function Passport({
           </p>
         )}
       </div>
+      <Waterways layer={waterLayer} />
+      <a className="reading-link" href={countyPath(d.atlas.regions[pin.c].name)}>
+        {d.atlas.regions[pin.c].name} County report <ArrowUpRight size={14} />
+      </a>
       <p className="note">
         Nearby stations describe their own locations. The grade illustrates a scenario and has no medical
         meaning.
@@ -705,6 +718,12 @@ export function Sources({ d, close }: { d: Data; close: () => void }) {
         2016–2025 are observation years. The dashed line shows conditional scenarios for 2026–2031. Blank
         values stay missing. This atlas does not report current conditions.
       </p>
+      <a className="reading-link" href="/methodology/">
+        Read the full methodology <ArrowUpRight size={14} />
+      </a>
+      <a className="reading-link" href="/cleanup-sites/">
+        Explore the cleanup guide <ArrowUpRight size={14} />
+      </a>
       <h3>Air</h3>
       <p>
         EPA daily means for PM₂.₅ and NO₂, daily maximum 8-hour ozone in ppb. Instruments at a station are
