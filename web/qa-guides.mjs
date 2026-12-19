@@ -60,6 +60,8 @@ try {
     assert.equal(r.status(), 200, path)
     assert.equal(p.url(), root + path, path)
     assert.doesNotMatch(r.headers()['x-robots-tag'] || '', /noindex/i)
+    // Keep the same no-injection policy as the atlas even when the edge samples traffic.
+    assert.match(r.headers()['cache-control'] || '', /\bno-transform\b/i, path)
     const info = await p.evaluate(() => ({
       h1: [...document.querySelectorAll('h1')].map((h) => h.innerText),
       title: document.title,
@@ -90,6 +92,7 @@ try {
     const graph = JSON.parse(info.json)['@graph']
     assert.equal(graph[0].url, home + path)
     if (path !== '/') {
+      assert.equal(await p.locator('script[src]').count(), 0, path)
       assert.equal(graph[1]['@type'], 'BreadcrumbList')
       assert.equal(graph[1].itemListElement.at(-1).item, home + path)
       assert(info.text.length > 800, path + ' too little source text')

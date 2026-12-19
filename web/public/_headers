@@ -17,3 +17,11 @@
   Cache-Control: public, max-age=0, must-revalidate, no-transform
 /
   Cache-Control: public, max-age=0, must-revalidate, no-transform
+/counties/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/cleanup-sites/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/methodology/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/sites/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
