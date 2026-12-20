@@ -19,7 +19,7 @@ guarantee of accuracy, completeness or reliability. Use within the limits
 of the source mapping scales. This inventory cannot replace a survey.
 
 Machine-readable sources, dates, checksums, coverage and omissions
-https://sfbay.fanj.net/cari/index.json
+https://github.com/itdr8/SF-Bay-Env-Monitor/blob/main/web/public/cari/index.json
 Extraction and packing scripts
 https://github.com/itdr8/SF-Bay-Env-Monitor/blob/main/scripts/cari.py
 https://github.com/itdr8/SF-Bay-Env-Monitor/blob/main/web/scripts/pack-cari.mjs

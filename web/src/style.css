@@ -205,20 +205,12 @@ nav svg,
   padding: 10px;
   border: 1px solid var(--rule);
 }
-.reports-link,
 .reading-link {
   display: inline-flex;
   align-items: center;
   gap: 7px;
   font-weight: 550;
   font-size: 13px;
-}
-.reports-link {
-  padding: 10px;
-  border-radius: 28px;
-}
-.reports-link:hover {
-  background: var(--soft);
 }
 .reading-link {
   color: var(--teal);
@@ -228,14 +220,6 @@ nav svg,
 .reading-link:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-@media (max-width: 1220px) {
-  .reports-link span {
-    display: none;
-  }
-  .reports-link {
-    padding: 8px;
-  }
 }
 main {
   position: relative;
@@ -1688,7 +1672,6 @@ h3 {
   .mini .bridge,
   .mini .summary .chart,
   .mini .stats,
-  .mini .guide-toggle,
   .mini .summary .text-button,
   .mini .land-note {
     display: none;
@@ -1948,44 +1931,12 @@ h3 {
   color: var(--muted);
   margin-top: 4px;
 }
-.permission {
-  margin-top: 8px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  font-size: 13px;
-  line-height: 1.5;
-}
-.permission .actions {
-  margin-top: 10px;
-}
-.permission .actions button {
-  font-size: 12px;
-  padding: 8px;
-}
 .passport input[readonly] {
   width: 100%;
   margin-top: 8px;
 }
 @media (max-width: 759px) {
   .mini .summary .basis {
-    display: none;
-  }
-}
-.utilities button[data-privacy-settings] {
-  gap: 5px;
-  padding: 7px 8px;
-  min-height: 34px;
-}
-@media (max-width: 960px) {
-  .utilities button[data-privacy-settings] {
-    font-size: 12px;
-    gap: 3px;
-    padding-inline: 4px;
-  }
-}
-@media (max-width: 1070px) {
-  .utilities button[data-privacy-settings] svg {
     display: none;
   }
 }
@@ -2003,7 +1954,7 @@ h3 {
   .utilities {
     gap: 2px;
   }
-  .utilities > :is(button, .reports-link) {
+  .utilities > button {
     padding: 7px;
   }
   .app header nav button {
@@ -2017,45 +1968,5 @@ h3 {
   header .brand {
     font-size: 24px;
     gap: 7px;
-  }
-}
-@media (max-width: 424px) {
-  html[data-atlas-privacy] .utilities {
-    gap: 2px;
-  }
-  html[data-atlas-privacy] .brand {
-    font-size: 21px;
-    gap: 5px;
-  }
-  html[data-atlas-privacy] .brand img {
-    width: 28px;
-  }
-  html[data-atlas-privacy] header {
-    padding-inline: 9px;
-  }
-}
-@media (min-width: 370px) and (max-width: 383px) {
-  html[data-atlas-privacy] .brand {
-    font-size: 19px;
-    gap: 4px;
-  }
-  html[data-atlas-privacy] .brand img {
-    width: 26px;
-  }
-}
-@media (max-width: 369px) {
-  html[data-atlas-privacy] .brand img {
-    display: none;
-  }
-}
-@media (max-width: 349px) {
-  html[data-atlas-privacy] header {
-    padding-inline: 6px;
-  }
-  html[data-atlas-privacy] .brand {
-    font-size: 18px;
-  }
-  html[data-atlas-privacy] .utilities {
-    gap: 0;
   }
 }

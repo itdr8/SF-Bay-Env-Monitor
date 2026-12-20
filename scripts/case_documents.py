@@ -73,11 +73,9 @@ def verify_documents(raw=False, fetch=False):
     assert 10 <= len(items) <= 20
     assert {sites[row["id"]]["c"] for row in items} == set(COUNTIES)
     assert len({row["id"] for row in items}) == len(items)
-    assert len({row["question"] for row in items}) == len(items)
     for row in items:
         code, doc = row["id"], row["document"]
         assert re.fullmatch("[0-9]{8}", code) and code in sites
-        assert re.fullmatch("[a-z0-9]+(-[a-z0-9]+)*", row["slug"])
         assert doc["page"] > 0 and doc["date"] and doc["title"]
         assert datetime.fromisoformat(doc["fetched"]).tzinfo
         if "access" in doc:

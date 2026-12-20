@@ -60,7 +60,7 @@ def places():
         "current places / 2020 ZIP tabulation areas",
         len(data),
         logs[-1]["fetched"][:10],
-        "Census internal points. ZCTAs approximate postal ZIPs. Exact street addresses and neighborhoods use submitted geocoder searches.",
+        "Census internal points. ZCTAs approximate postal ZIPs. The local index contains place names and ZIP areas, with no street address lookup.",
         logs,
     )
 

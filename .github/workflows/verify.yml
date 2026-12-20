@@ -20,6 +20,6 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - run: npm ci --prefix web
       - run: npm audit --prefix web --audit-level=high
-      - run: node --test infra/search/lookup.test.mjs web/data.test.mjs web/guides.test.mjs
+      - run: npm test --prefix web
       - run: npm run build --prefix web
       - run: python scripts/verify.py

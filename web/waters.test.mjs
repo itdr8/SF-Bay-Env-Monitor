@@ -3,9 +3,6 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { cell, cellPath, decodePath, localWaters, waterYear } from './src/waters.ts'
 import { siteId, groupFor } from './src/siteData.ts'
-import { countyPath } from './src/data.ts'
-import { onRequest } from './functions/api/analytics-policy.js'
-
 const read = (path) => JSON.parse(readFileSync(new URL('./public' + path, import.meta.url), 'utf8'))
 const load = (pos) => read(cellPath(pos))
 const cases = read('/evidence/cases.json')
@@ -13,36 +10,6 @@ const manifest = read('/data/data_manifest.json')
 const cleanup = read('/data/cleanup.json')
 const sites = new Map(cleanup.map((s) => [siteId(s), s]))
 const ids = Object.keys(read('/cari/index.json').cells)
-
-test('Analytics defaults use Cloudflare country metadata only and never cache or echo it', async () => {
-  const route = '/api/analytics-policy'
-  const base = 'https://sfbay.fanj.net'
-  assert(read('/_routes.json').include.includes(route))
-  const policy = (country, headers, url = base + route, method = 'GET') => {
-    const request = new Request(url, { method, headers })
-    if (country !== undefined) request.cf = { country }
-    return onRequest({ request })
-  }
-  for (const country of ['US', 'GB', 'DE', 'CH', 'CA', 'JP', 'XX', 'T1', 'us', '', null, undefined]) {
-    const response = policy(country, { 'CF-IPCountry': country === 'US' ? 'CA' : 'US' })
-    assert.equal(response.status, 200)
-    assert.deepEqual(await response.json(), { mode: country === 'US' ? 'on' : 'off' })
-    assert.equal(response.headers.get('cache-control'), 'private, no-store')
-    assert.equal(response.headers.get('cdn-cache-control'), 'no-store')
-    assert.equal(response.headers.get('cloudflare-cdn-cache-control'), 'no-store')
-    assert.equal(response.headers.get('cross-origin-resource-policy'), 'same-origin')
-    assert.equal(response.headers.get('access-control-allow-origin'), null)
-    assert.equal(response.headers.get('set-cookie'), null)
-    assert.match(response.headers.get('x-robots-tag'), /noindex/)
-  }
-  for (const signal of [{ 'Sec-GPC': '1' }, { DNT: '1' }]) {
-    assert.deepEqual(await policy('US', signal).json(), { mode: 'blocked' })
-  }
-  for (const url of [base + route + '?country=US', 'https://sf-bay-env-monitor.pages.dev' + route]) {
-    assert.deepEqual(await policy('US', {}, url).json(), { mode: 'blocked' })
-  }
-  assert.equal(policy('US', {}, base + route, 'POST').status, 405)
-})
 
 test('Directory records, counties and every built-in place have a CARI tile', () => {
   for (const { pos } of [...cleanup, ...read('/data/hazard.json'), ...read('/data/places.json')]) {
@@ -61,13 +28,12 @@ test('Directory records, counties and every built-in place have a CARI tile', ()
       region.land.certified,
       cleanup.filter((s) => s.c === c && groupFor(s) === 'Certified').length,
     )
-    assert.match(countyPath(region.name), /^\/counties\/[a-z-]+\/$/)
     assert(cases.some((r) => sites.get(r.id).c === c))
   }
 })
-test('Official IDs and missing fields stay separate from editorial evidence', () => {
+test('Official IDs link to the reviewed documents and preserve missing fields', () => {
   for (const row of cases) {
-    assert.equal(manifest.casePages[row.id], '/sites/' + row.id + '-' + row.slug + '/')
+    assert.equal(manifest.caseDocuments[row.id], row.document.url + '#page=' + row.document.page)
     const s = sites.get(row.id)
     assert(s && siteId(s) === row.id)
     assert(row.document.url.startsWith('https://'))

@@ -19,7 +19,6 @@ import {
   Wind,
   X,
   LibraryBig,
-  Newspaper,
 } from 'lucide-react'
 import {
   landmarks,
@@ -44,17 +43,7 @@ import {
 } from './data'
 import MapView, { type Camera, type Lens } from './Map'
 import Finder from './Search'
-import {
-  AnalyticsSwitch,
-  Compare,
-  Overview,
-  Passport,
-  Simulator,
-  Sources,
-  Stories,
-  stories,
-  type Settings,
-} from './Panels'
+import { Compare, Overview, Passport, Simulator, Sources, Stories, stories, type Settings } from './Panels'
 import './style.css'
 import { SiteFiles, FileLegend } from './SiteFiles'
 import { useWaterways } from './Waterways'
@@ -502,15 +491,10 @@ function App({ d }: { d: Data }) {
           ))}
         </nav>
         <div className="utilities">
-          <a className="reports-link" href="/counties/" aria-label="County reports" title="County reports">
-            <Newspaper />
-            <span>Reports</span>
-          </a>
           <button aria-label="Methodology and sources" onClick={() => navTo('Sources')}>
             <LibraryBig />
             <span>Sources</span>
           </button>
-          <AnalyticsSwitch compact />
           <button
             className="theme"
             aria-label={dark ? 'Light atlas' : 'Dark atlas'}
@@ -692,14 +676,7 @@ function App({ d }: { d: Data }) {
           ) : mode === 'Stories' ? (
             <Stories index={story} choose={showStory} close={close} />
           ) : (
-            (passport ?? (
-              <Overview s={settings} simulate={simulate} files={() => browse(undefined, c)}>
-                <details className="guide-toggle">
-                  <summary>About Bay Area Atlas</summary>
-                  <div ref={attachGuide} />
-                </details>
-              </Overview>
-            ))
+            (passport ?? <Overview s={settings} simulate={simulate} files={() => browse(undefined, c)} />)
           )}
         </aside>
         {mode === 'Simulator' && pin && (
@@ -776,7 +753,10 @@ function App({ d }: { d: Data }) {
           {water.shown && (
             <>
               {' '}
-              · <a href="/methodology/#waterways">SFEI CARI</a>
+              ·{' '}
+              <a href="https://ecoatlas.org/developers/" target="_blank" rel="noreferrer">
+                SFEI CARI
+              </a>
             </>
           )}
         </div>
@@ -784,14 +764,7 @@ function App({ d }: { d: Data }) {
     </div>
   )
 }
-// Keep the HTML guide readable during startup, then reuse it in the map drawer.
-const guide = document.getElementById('atlas-guide')!
-function attachGuide(node: HTMLDivElement | null) {
-  if (node) node.replaceChildren(guide)
-}
 function takeSpot() {
-  // Preserve the fact that a URL carried parameters, never their values.
-  if (location.search || location.hash) document.documentElement.dataset.privateEntry = ''
   const legacy = new URLSearchParams(location.search)
   const hash = new URLSearchParams(location.hash.slice(1))
   const query = ['lat', 'site', 'sites', 'county'].some((key) => hash.has(key)) ? hash : legacy

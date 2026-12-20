@@ -80,7 +80,7 @@ export function Waterways({ layer }: { layer: WaterLayer }) {
       <p>
         Nearest by type, measured to mapped lines or areas. This cannot establish water flow or contamination.
       </p>
-      <a href="/methodology/#waterways">
+      <a href="https://ecoatlas.org/developers/" target="_blank" rel="noreferrer">
         SFEI · EcoAtlas CARI 3.3 <ArrowUpRight size={13} />
       </a>
     </section>

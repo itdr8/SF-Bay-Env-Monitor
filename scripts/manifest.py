@@ -28,8 +28,8 @@ def main():
     ecology = json.loads((OUT.parent / "cari/index.json").read_bytes())
     meta = {
         "datasets": data,
-        "casePages": {
-            case["id"]: "/sites/" + case["id"] + "-" + case["slug"] + "/"
+        "caseDocuments": {
+            case["id"]: case["document"]["url"] + "#page=" + str(case["document"]["page"])
             for case in cases
         },
         "supplements": [
@@ -75,7 +75,6 @@ def main():
         "mapServices": {
             "OpenFreeMap": "https://tiles.openfreemap.org/planet",
             "relief": "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png",
-            "search": "https://nominatim.openstreetmap.org/search",
             "tiles": json.loads((OUT / "imagery.json").read_text()),
         },
         "model": {

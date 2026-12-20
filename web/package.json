@@ -7,9 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "qa": "node qa.mjs",
-    "qa:guides": "node qa-guides.mjs",
-    "qa:privacy": "node qa-privacy.mjs"
+    "test": "node --test data.test.mjs waters.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",
@@ -27,8 +25,6 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "playwright": "^1.66.0",
-    "sharp": "^0.35.6",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.3"

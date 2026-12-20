@@ -1,10 +1,9 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwind from '@tailwindcss/vite'
-import { guides } from './scripts/guides.mjs'
 
 export default defineConfig({
-  plugins: [react(), tailwind(), guides()],
+  plugins: [react(), tailwind()],
   build: {
     target: 'es2022',
     // The separately cached MapLibre renderer includes its WebGL worker.

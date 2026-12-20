@@ -1,6 +1,5 @@
 import { useState, useMemo, useRef, useEffect, type ReactNode } from 'react'
 import { Waterways, type WaterLayer } from './Waterways'
-import { countyPath } from './data'
 import {
   ArrowLeft,
   ArrowRight,
@@ -15,7 +14,6 @@ import {
   Flame,
   MapPin,
   RotateCcw,
-  ShieldCheck,
   SlidersHorizontal,
   TrainFront,
   TreePine,
@@ -122,17 +120,7 @@ function coverage({ d, c, k, y }: Settings) {
     y
   )
 }
-export function Overview({
-  s,
-  simulate,
-  files,
-  children,
-}: {
-  s: Settings
-  simulate: () => void
-  files: () => void
-  children: ReactNode
-}) {
+export function Overview({ s, simulate, files }: { s: Settings; simulate: () => void; files: () => void }) {
   const { d, c, k, l, pillar, y, change, metric } = s
   const value = get(d, c, y, k, l)
   const land = pillar === 'Land'
@@ -229,12 +217,6 @@ export function Overview({
           Simulate 2031
           <ArrowRight size={16} />
         </button>
-        {c !== 'bay' && (
-          <a className="reading-link" href={countyPath(d.atlas.regions[c].name)}>
-            Read the {d.atlas.regions[c].name} County report <ArrowUpRight size={14} />
-          </a>
-        )}
-        {children}
       </div>
     </>
   )
@@ -265,7 +247,7 @@ function localLink(pin: Pin, digits: number) {
     lat: String(+pin.pos[1].toFixed(digits)),
     lng: String(+pin.pos[0].toFixed(digits)),
   })
-  return 'https://sfbay.fanj.net/#' + params
+  return location.origin + location.pathname + '#' + params
 }
 export function Passport({
   pin,
@@ -392,15 +374,12 @@ export function Passport({
             <b>
               {fmt(last[1][1])} {last[0] === 'cond' ? 'µS/cm' : info[last[0] as Metric][1]}
             </b>{' '}
-            {last[0] === 'cond' ? 'conductance' : last[0] === 'do' ? 'oxygen' : 'temperature'} ·{' '}
-            {last[1][0]} · {water.item.source}
+            {last[0] === 'cond' ? 'conductance' : last[0] === 'do' ? 'oxygen' : 'temperature'} · {last[1][0]}{' '}
+            · {water.item.source}
           </p>
         )}
       </div>
       <Waterways layer={waterLayer} />
-      <a className="reading-link" href={countyPath(d.atlas.regions[pin.c].name)}>
-        {d.atlas.regions[pin.c].name} County report <ArrowUpRight size={14} />
-      </a>
       <p className="note">
         Nearby stations describe their own locations. The grade illustrates a scenario and has no medical
         meaning.
@@ -612,8 +591,8 @@ export function Compare({ s, pin, close }: { s: Settings; pin?: Pin; close: () =
       })}
       <p className="note">
         {y > 2025 && <>Scenario inputs for each county vary. NO₂ ends by 2023 and Napa air by 2021. </>}Bars
-        are relative to the larger value in each pair. Spots use the passport stations and tract, then
-        county forecasts from 2026. Dashes indicate missing data.
+        are relative to the larger value in each pair. Spots use the passport stations and tract, then county
+        forecasts from 2026. Dashes indicate missing data.
       </p>
     </div>
   )
@@ -707,19 +686,6 @@ export function Stories({
     </div>
   )
 }
-function connectSwitch(node: HTMLButtonElement | null) {
-  if (node) document.dispatchEvent(new Event('atlas-privacy-mount'))
-}
-
-export function AnalyticsSwitch({ compact = false }: { compact?: boolean }) {
-  return (
-    <button type="button" data-privacy-settings="" ref={connectSwitch}>
-      {compact && <ShieldCheck />}
-      {compact ? 'Analytics' : 'Web analytics'} <b />
-    </button>
-  )
-}
-
 export function Sources({ d, close }: { d: Data; close: () => void }) {
   return (
     <div className="inside sources">
@@ -732,12 +698,6 @@ export function Sources({ d, close }: { d: Data; close: () => void }) {
         2016–2025 are observation years. The dashed line shows conditional scenarios for 2026–2031. Blank
         values stay missing. This atlas does not report current conditions.
       </p>
-      <a className="reading-link" href="/methodology/">
-        Read the full methodology <ArrowUpRight size={14} />
-      </a>
-      <a className="reading-link" href="/cleanup-sites/">
-        Explore the cleanup guide <ArrowUpRight size={14} />
-      </a>
       <h3>Air</h3>
       <p>
         EPA daily means for PM₂.₅ and NO₂, daily maximum 8-hour ozone in ppb. Instruments at a station are
@@ -746,33 +706,32 @@ export function Sources({ d, close }: { d: Data; close: () => void }) {
         possible causes. Rates are annualized to 365 days. Passports show measured counts.
       </p>
       <p>
-        Napa ends in May 2021. NO₂ lacks qualifying 2024–25 observations. Only one county reported
-        qualifying ozone in 2025. Coverage changes can move averages.
+        Napa ends in May 2021. NO₂ lacks qualifying 2024–25 observations. Only one county reported qualifying
+        ozone in 2025. Coverage changes can move averages.
       </p>
       <h3>Land</h3>
       <p>
-        Statewide CalEnviroScreen 5.0 percentiles use the median scored tract per area. DTSC dots show
-        active and certified cleanups plus hazardous-waste facilities. A status date is a milestone, not a
-        complete history. Site counts describe records, which may share locations. Snapshots stay fixed as
-        the timeline moves.
+        Statewide CalEnviroScreen 5.0 percentiles use the median scored tract per area. DTSC dots show active
+        and certified cleanups plus hazardous-waste facilities. A status date is a milestone, not a complete
+        history. Site counts describe records, which may share locations. Snapshots stay fixed as the timeline
+        moves.
       </p>
       <h3>Site files</h3>
       <p>
         DTSC export dates are listed in the source register. Counts are mapped records, including cases that
-        share coordinates. Active is the agency status. Certified includes follow-up and maintenance
-        variants. Other includes referrals, evaluations and closed cases. Waste denotes a separate facility
-        inventory.
+        share coordinates. Active is the agency status. Certified includes follow-up and maintenance variants.
+        Other includes referrals, evaluations and closed cases. Waste denotes a separate facility inventory.
       </p>
       <p>
-        A confirmed concern is a substance or material in DTSC’s confirmed list. A potential concern may
-        also appear there. The potential media field applies to the site as a whole. It does not connect a
-        substance to a particular sample. Status-only entries are shown separately. Missing fields provide
-        no assurance of safety.
+        A confirmed concern is a substance or material in DTSC’s confirmed list. A potential concern may also
+        appear there. The potential media field applies to the site as a whole. It does not connect a
+        substance to a particular sample. Status-only entries are shown separately. Missing fields provide no
+        assurance of safety.
       </p>
       <p>
-        Filters use exact source labels. Nearby searches use straight-line distance to a site point. A
-        search ring does not show a plume or exposure zone. Chemical guides give general context only. The
-        official record may contain newer information.
+        Filters use exact source labels. Nearby searches use straight-line distance to a site point. A search
+        ring does not show a plume or exposure zone. Chemical guides give general context only. The official
+        record may contain newer information.
       </p>
       <h3>Water</h3>
       <p>
@@ -783,17 +742,17 @@ export function Sources({ d, close }: { d: Data; close: () => void }) {
       <h3>From measurements to scenarios</h3>
       <p>
         Observed levels use the reporting network each year. Regional values require three counties. The
-        percentage badge uses only stations qualifying in both years, with at least six matched counties for
-        a regional change. Each year is re-aggregated with the same counties and station set. A zero
-        baseline has no percentage change. Hollow air markers show short records excluded from annual
-        comparisons. The region weights reporting counties equally. Models need at least six annual values,
-        with at least three reporting counties per regional year. The Theil–Sen slope is the median pairwise
-        slope. The median fitted level at the last qualifying year is extended by damping the slope by 0.72
-        each year, including any gap to 2026.
+        percentage badge uses only stations qualifying in both years, with at least six matched counties for a
+        regional change. Each year is re-aggregated with the same counties and station set. A zero baseline
+        has no percentage change. Hollow air markers show short records excluded from annual comparisons. The
+        region weights reporting counties equally. Models need at least six annual values, with at least three
+        reporting counties per regional year. The Theil–Sen slope is the median pairwise slope. The median
+        fitted level at the last qualifying year is extended by damping the slope by 0.72 each year, including
+        any gap to 2026.
       </p>
       <p>
-        For episodic peaks and high days, a 75% weight on the historical mean and 25% on the trend keeps
-        rare fire years in view. Their ranges resample historical years shifted to the scenario center.
+        For episodic peaks and high days, a 75% weight on the historical mean and 25% on the trend keeps rare
+        fire years in view. Their ranges resample historical years shifted to the scenario center.
       </p>
       <p>
         For other metrics, shading marks central 80% and 95% prediction ranges from 1,000 seeded residual
@@ -809,10 +768,10 @@ export function Sources({ d, close }: { d: Data; close: () => void }) {
       </p>
       <h3>Eco Passport</h3>
       <p>
-        Distances are great-circle kilometers. Air uses the nearest qualifying 2025 PM station. The
-        comparison median covers the eight counties reporting PM that year. Water uses the nearest station
-        at any date. Tracts use simplified boundaries. The local badge prioritizes five active cleanups
-        within 5 km, a high pollution percentile, ozone, proximity to water or lower PM.
+        Distances are great-circle kilometers. Air uses the nearest qualifying 2025 PM station. The comparison
+        median covers the eight counties reporting PM that year. Water uses the nearest station at any date.
+        Tracts use simplified boundaries. The local badge prioritizes five active cleanups within 5 km, a high
+        pollution percentile, ozone, proximity to water or lower PM.
       </p>
       <p>
         The playful spot grade starts at 65 and uses county projections. A scored tract adds (50 − burden
@@ -821,21 +780,11 @@ export function Sources({ d, close }: { d: Data; close: () => void }) {
         active-site reductions add 20 times the reduction. Scores are bounded to 0–100. A starts at 85, B at
         70 and C at 55. No individual health or safety inference is intended.
       </p>
-      <h3>Search &amp; privacy</h3>
+      <h3>Finding places</h3>
       <p>
-        Local suggestions and pin selection run in your browser. Map and imagery providers receive requests
-        for the area in view. Only confirmed online searches pass through Cloudflare to OpenStreetMap
-        Nominatim. Public places only. Search results can be reused in memory for ten minutes. Shared
-        coordinates are visible to anyone with the link.
-      </p>
-      <p>
-        Cloudflare Web Analytics measures public page views and speed. It defaults on for US connections and
-        off elsewhere. Global Privacy Control and Do Not Track keep it off. Searches and pins stay out of
-        analytics. Hosting statistics still count requests.{' '}
-        <a href="/methodology/#privacy">Privacy details</a>
-      </p>
-      <p>
-        <AnalyticsSwitch /> <span data-privacy-status="" role="status" />
+        Search the local index of cities, ZIP codes, landmarks and site records or click the map. Map and
+        imagery providers receive tile requests for the area in view. Anyone with a shared link can read the
+        coordinates in it.
       </p>
       <h3>Source register</h3>
       {d.sources.map((source) => (

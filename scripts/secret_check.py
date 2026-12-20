@@ -37,7 +37,7 @@ VALUES = {
 }
 SIGNATURES = re.compile(
     rb"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{24,}|github_pat_[\w]{32,}|AKIA[A-Z0-9]{16}|eyJ[\w-]{30,}\.[\w-]{30,}|[?&](?:key|email|access_token|password)=[^\s&\"']{4,}"
-    rb"|(?im:^\s*(?:EPA_AQS_(?:EMAIL|KEY)|EARTHDATA_(?:PASSWORD|TOKEN|USERNAME)|CDSE_CLIENT_(?:ID|SECRET)|CLOUDFLARE_API_TOKEN|GH_TOKEN)[ \t]*=[ \t]*['\"]?[^'\"\s]{4,})"
+    rb"|(?im:^\s*(?:EPA_AQS_(?:EMAIL|KEY)|EARTHDATA_(?:PASSWORD|TOKEN|USERNAME)|[A-Z0-9_]+_(?:TOKEN|PASSWORD|SECRET|API_KEY))[ \t]*=[ \t]*['\"]?[^'\"\s]{4,})"
 )
 
 
@@ -47,8 +47,6 @@ def clean(body):
 
 def allowed(path):
     name = Path(path)
-    if path == ".env.example":
-        return True
     return not any(
         part.startswith((".env", ".dev.vars"))
         or part
@@ -57,7 +55,6 @@ def allowed(path):
             ".venv",
             "node_modules",
             "dist",
-            ".wrangler",
             "output",
             ".DS_Store",
             "__pycache__",

@@ -157,9 +157,6 @@ export function SiteFiles(props: Props) {
           </button>
         </div>
         <h2>{pin ? 'Nearby sites' : 'Site files'}</h2>
-        <a href="/cleanup-sites/" className="reading-link">
-          Cleanup guide &amp; case studies <ArrowUpRight size={14} />
-        </a>
         {pin ? (
           <div className="radius-box">
             <div>
@@ -486,7 +483,7 @@ function SiteRecord({
     update({ ...defaults, contaminant: name, evidence })
   }
   async function share() {
-    const url = 'https://sfbay.fanj.net/#site=' + siteId(s)
+    const url = location.origin + location.pathname + '#site=' + siteId(s)
     try {
       await navigator.clipboard.writeText(url)
       mark(true)
@@ -545,9 +542,9 @@ function SiteRecord({
           onFocus={(e) => e.target.select()}
         />
       )}
-      {!s.haz && d.casePages[siteId(s)] && (
-        <a href={d.casePages[siteId(s)]} className="reading-link">
-          Read case study &amp; source document <ArrowUpRight size={14} />
+      {!s.haz && d.caseDocuments[siteId(s)] && (
+        <a href={d.caseDocuments[siteId(s)]} className="reading-link" target="_blank" rel="noreferrer">
+          Read agency document (PDF) <ArrowUpRight size={14} />
         </a>
       )}
       <dl className="file-meta">
@@ -569,8 +566,8 @@ function SiteRecord({
       </dl>
       {s.haz ? (
         <p className="note">
-          This is a waste facility permit record. Its status does not establish a release. The permit
-          dataset does not report cleanup contaminants.
+          This is a waste facility permit record. Its status does not establish a release. The permit dataset
+          does not report cleanup contaminants.
         </p>
       ) : (
         <>
@@ -608,8 +605,7 @@ function SiteRecord({
           <RecordBlock title="Potential concerns">
             {overlap > 0 && (
               <p>
-                {overlap === possible.length ? 'All ' + overlap : overlap} also appear in the confirmed
-                list.
+                {overlap === possible.length ? 'All ' + overlap : overlap} also appear in the confirmed list.
               </p>
             )}
             {(!overlap || overlap < possible.length || !!s.potentialNotes) && (
@@ -625,9 +621,9 @@ function SiteRecord({
       )}
       <Waterways layer={waterLayer} />
       <p className="note record-caveat">
-        DTSC snapshot · {snapshot(d, s.haz)?.coverage}. Points are approximate. A status date is not a
-        cleanup timeline. Listings do not measure concentration, exposure or risk at nearby homes. Missing
-        fields are not evidence of absence.
+        DTSC snapshot · {snapshot(d, s.haz)?.coverage}. Points are approximate. A status date is not a cleanup
+        timeline. Listings do not measure concentration, exposure or risk at nearby homes. Missing fields are
+        not evidence of absence.
       </p>
       {!s.haz && (
         <>
